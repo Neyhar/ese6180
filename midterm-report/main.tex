@@ -325,40 +325,38 @@ There are several other housekeeping matters for us to attend to. First, we will
 % Proposition 2 does not prove shorter execution with more history: $C_r$ grows with $r$, and it cannot certify $(r,\ell)=(16,1)$. Its Lipschitz assumptions remain unverified for our learners. The simulations illustrate mechanisms rather than validate the bound.
 
 \section{Simulations: experiment, data, and results}
-\paragraph{The experiment.}
-We use \citet{simchowitz2025} `hard example' at $\mu=1/8$ as described in proposition 4.1. The expert sees $x_1,x_2$, while the learner sees only $y=x_2$. Two observations and the action between them suffice to reconstruct the state from the system equations ($h=2$). We compare action sequences and single actions, each with and without history. History lengths are $r=2,4,8,16$; no history meaning a markovian learner. A sequence predicts $H=16$ actions and executes $\ell=2,4,8,16$ before observing again. Single-action control uses $H=\ell=1$.
+\begingroup
+\small
+% Local float spacing; preserve the template margins elsewhere.
+\setlength{\intextsep}{4pt}
+\setlength{\textfloatsep}{4pt}
+\setlength{\floatsep}{4pt}
+\paragraph{Experiment and data.}
+Inspired by the hard example of \citet{simchowitz2025}, we construct coupled linear systems with $n\in\{2,4,8,16\}$ states. Two stabilizing experts agree on demonstrations confined to $\operatorname{span}(e_n)$, but applying the wrong expert off this line produces an unstable eigenvalue $2.015$. We fix one plant and its correct expert. The learner sees only $y=x_n$ and uses $r$ observations plus the $r-1$ intervening actions. The observability index is $n$; sufficient history therefore permits state reconstruction.
 
-\paragraph{The data and learner.}
-Narrow data contain expert trajectories that stay on $x_1=0$, so no correction of $x_1$ is demonstrated. Recovery data add small random changes to the expert's applied actions, $u=K_1x+0.05\xi$, $\xi\sim\mathcal N(0,I)$. At each visited state, the training data is the action sequence the expert would apply without further random changes, $K_1F^jx$. Inputs retain the observations and actions actually applied. This adapts noisy collection and expert correction \citep{laskey2017,ross2011}, motivated by \citet{zhang2025}.
+For each condition, five seeds generate 128 training trajectories of 100 steps. Noiseless training stays on the demonstrated line. Noisy training adds independent Gaussian action perturbations of standard deviation $0.05$, supplying exact expert continuation labels at the visited states. Ridge regression ($\lambda=10^{-6}$) fits either one action ($H=1$) or sixteen ($H=16$). Execution horizons $\ell\in\{1,2,4,8,16\}$ reuse the same sequence predictor.
 
-We use ridge regression to obtain a learned controller. It minimizes action-prediction error plus a coefficient penalty ($\lambda=10^{-6}$). Three seeds (818--820) each generate 32 trajectories of 80 steps per dataset type. Training target times match across history and prediction length. The 60 fitted models produce 150 four-condition evaluations and 30 checks with $H=16,\ell=1$. Every check matches the separately trained single-action learner. At fixed history, varying execution uses the same fitted predictor.
+After 16 expert initialization steps, each learner receives a hidden $x_1$ departure of magnitude $0.0005$--$0.0015$ and controls independently for 200 noiseless steps. All learners share 40 held-out states. MSE averages squared full-state distance from a separate expert rollout over time, test states, and training seeds, including unstable losses. Stability is checked separately using exact feedback dynamics.
 
-For testing, we fill history with 15 expert steps, then introduce a signed change of magnitude 0.0005--0.0015 in hidden $x_1$. All learners share 20 new starting states with $x_2$ uniform on $[-1,1]$. Each controls for 200 steps. An expert rollout from the same state supplies the reference. It is then evaluated on MSE from the expert. We retain unstable losses and check stability separately from exact linear feedback dynamics. Matched states without the change and separate 1000-step examples are also saved.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.60\linewidth]{../pitfalls/results/coupled_higher_dimensions/figures/overview_history.png}
+\caption{Single-action control ($H=\ell=1$). Dotted lines mark sufficient history ($r=n$); red crosses indicate at least one unstable fit. Lines show means without seed shading.}
+\label{fig:simulation-history}
+\end{figure}
 
-\begin{center}\small
-\begin{tabular}{lrrrrr}\toprule
-Training & History $r$ & Prediction horizon $H$ & Execution horizon $\ell$ & Test MSE & Stable?\\\midrule
-Narrow & 1 & 16 & 16 & $5.19\times10^{-3}$ & No\\
-Narrow & 8 & 1 & 1 & $7.58\times10^{-4}$ & No\\
-Narrow & 8 & 16 & 8 & $2.32\times10^{-6}$ & Yes\\
-Narrow & 16 & 1 & 1 & $6.65\times10^{-7}$ & Yes\\
-Recovery & 1 & 16 & 16 & $2.53\times10^{-1}$ & No\\
-Recovery & 2 & 1 & 1 & $7.33\times10^{-9}$ & Yes\\
-Recovery & 2 & 16 & 16 & $2.71\times10^{-7}$ & Yes\\\bottomrule
-\end{tabular}
-\end{center}
-\noindent Selected settings; all three seeds agree on stability in every tested setting.
+\paragraph{Results.}
+At $r=n$, noisy training gives stable single-action control for all five seeds in every dimension (Figure~\ref{fig:simulation-history}), with MSE ranging from $1.75\times10^{-8}$ to $8.83\times10^{-7}$. Noiseless training has higher error at every corresponding setting: history makes corrections representable but does not supply examples of them. This supports an excitation-based explanation, without establishing a formal persistence-of-excitation condition.
 
-\paragraph{The results.}
-Without history, every fitted learner remains unstable under both datasets. Longer history reduce short-term error without fixing this: narrow-data execution sixteen has MSE $0.00519$
+Figure~\ref{fig:simulation-history} tests whether history helps; Figure~\ref{fig:simulation-execution} tests whether action commitment still helps once that history is available. It fixes $r=n$, training data, prediction horizon $H=16$, and fitted weights, changing only how many actions are executed before replanning. With noisy training, executing sixteen actions increases MSE by approximately $7.8$, $5.3$, $3.1$, and $1.1$ times for $n=2,4,8,16$. The $H=16,\ell=1$ controller also numerically matches the separately fitted single-action controller. Thus the comparison isolates execution length rather than extra prediction heads or different fits. Longer execution delays correction after the hidden departure becomes visible. Together, the figures show that sufficient history and corrective examples make longer commitment unnecessary for stability in this family, and shorter execution improves tracking. This supports the project's motivation; it does not verify the proposition's sufficient conditions or establish a universal advantage for shorter chunks.
 
-With recovery data, history two and single-action feedback nearly match the expert (MSE $7.334\times10^{-9}$). Executing sixteen actions increases error about 37-fold: the learner waits longer to respond after the initially invisible departure affects a new observation. All $r\ge2$ settings are stable. Longer history is not always better; one-step MSE rises to $3.04\times10^{-8}$ at $r=16$.
-
-With narrow data, history two is observable but all executions fail stability. History eight is stable only at execution eight or sixteen; execution eight improves MSE 327-fold over single actions. History sixteen is already stable without sequences, and execution sixteen improves error only 11\%. Extra history changes the ridge-selected feedback, without supplying missing corrective examples. Thus Proposition 1's representation result does not imply successful learning.
-
-History plus corrective examples makes single-action control effective here; observability alone does not remove the benefit of sequences. These findings concern one stable system, three seeds, small departures, expert initialization, and noiseless testing. Training and test amplitudes also differ. Neither these data nor the theory establishes universal improvement with history or execution length.
-
-
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\linewidth]{../pitfalls/results/coupled_higher_dimensions/figures/overview_execution.png}
+\caption{Execution horizon at fixed sufficient history ($r=n$, $H=16$), using the same fitted predictor and test states. This isolates the benefit or cost of commitment; noisy training favors replanning every step.}
+\label{fig:simulation-execution}
+\end{figure}
+\endgroup
 
 \newpage
 \section{Appendix}

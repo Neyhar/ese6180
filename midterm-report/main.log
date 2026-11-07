@@ -1047,49 +1047,48 @@ ge 2 undefined on input line 211.
 [2]
 
 Package natbib Warning: Citation `simchowitz2025' on page 3 undefined on input 
-line 329.
+line 334.
 
+File: ../pitfalls/results/coupled_higher_dimensions/figures/overview_history.pn
+g Graphic file (type bmp)
+<../pitfalls/results/coupled_higher_dimensions/figures/overview_history.png>
+[3]
+File: ../pitfalls/results/coupled_higher_dimensions/figures/overview_execution.
+png Graphic file (type bmp)
+<../pitfalls/results/coupled_higher_dimensions/figures/overview_execution.png>
 
-Package natbib Warning: Citation `laskey2017' on page 3 undefined on input line
- 332.
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
-Package natbib Warning: Citation `ross2011' on page 3 undefined on input line 3
-32.
-
-
-Package natbib Warning: Citation `zhang2025' on page 3 undefined on input line 
-332.
-
-[3] [4]
+ [4]
+[5]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\@ifnextchar' on input line 365.
+(hyperref)                removing `\@ifnextchar' on input line 362.
 
 
 Package amsmath Warning: Cannot use `split' here;
-(amsmath)                trying to recover with `aligned' on input line 373.
+(amsmath)                trying to recover with `aligned' on input line 370.
 
 
-Overfull \hbox (77.91055pt too wide) detected at line 373
+Overfull \hbox (77.91055pt too wide) detected at line 370
 [][]
  []
 
 
 Package amsmath Warning: Cannot use `split' here;
+(amsmath)                trying to recover with `aligned' on input line 372.
+
+
+Package amsmath Warning: Cannot use `split' here;
 (amsmath)                trying to recover with `aligned' on input line 375.
 
+[6]
 
 Package amsmath Warning: Cannot use `split' here;
-(amsmath)                trying to recover with `aligned' on input line 378.
-
-[5]
-
-Package amsmath Warning: Cannot use `split' here;
-(amsmath)                trying to recover with `aligned' on input line 379.
+(amsmath)                trying to recover with `aligned' on input line 376.
 
 
-Overfull \hbox (15.80379pt too wide) detected at line 382
+Overfull \hbox (15.80379pt too wide) detected at line 379
 \OML/cmm/m/it/10.95 ^^Z[] [] \OT1/cmr/m/n/10.95 = \OML/cmm/m/it/10.95 ^^Z[] \OT
 1/cmr/m/n/10.95 + []\OML/cmm/m/it/10.95 k^^Z[] \OMS/cmsy/m/n/10.95 ^^T \OT1/cmr
 /m/n/10.95 1 + []\OML/cmm/m/it/10.95 ke[] \OMS/cmsy/m/n/10.95 ^^T \OT1/cmr/m/n/
@@ -1098,21 +1097,21 @@ Overfull \hbox (15.80379pt too wide) detected at line 382
 
 
 Package amsmath Warning: Cannot use `split' here;
-(amsmath)                trying to recover with `aligned' on input line 384.
+(amsmath)                trying to recover with `aligned' on input line 381.
 
-[6]
+[7]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\@ifnextchar' on input line 389.
+(hyperref)                removing `\@ifnextchar' on input line 386.
 
 
 Package natbib Warning: There were undefined citations.
 
-[7] (main.aux)
+[8] (main.aux)
 
 LaTeX Font Warning: Some font shapes were not available, defaults substituted.
 
 Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: BCF73726769CBFBE83A8FD8B1657E83D;1435.
  )
-Output written on main.xdv (7 pages, 139352 bytes).
+Output written on main.xdv (8 pages, 134364 bytes).

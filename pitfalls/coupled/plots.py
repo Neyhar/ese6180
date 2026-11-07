@@ -68,8 +68,8 @@ def analyze(output):
                xticks=rs if n<=8 else [1,4,8,12,16,17])
         ax.grid(alpha=.2);ax.legend(fontsize=8)
     for ax in list(axes.flat)[len(dimensions):]:ax.set_visible(False)
-    fig.suptitle("1. Does more history help when we choose one action at a time?\nNoiseless testing; change only x1 once; mean across five training seeds; red ×: at least one unstable fit")
-    save_figure(fig,output/"figures","overview_history")
+    fig.suptitle("Effect of observation history")
+    save_figure(fig,output/"figures","overview_history",annotate=False)
 
     fig,axes=plt.subplots(1,2,figsize=(12,4.5),layout="constrained")
     palette=["#8c4d9e","#2878b5","#d67a17","#268a64"]
