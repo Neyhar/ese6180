@@ -1,6 +1,6 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,enumitem}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,enumitem,longtable,array}
 \usepackage[hidelinks]{hyperref}
 \newtheorem{theorem}{Theorem}
 \newcommand{\norm}[1]{\lVert #1\rVert}
@@ -118,7 +118,7 @@ then Theorem 1's bound holds with $\bar C''=\max\{C_A,C_B+C_AM_u\}/(1-\Lambda'')
 \end{theorem}
 \textbf{Meaning.} If the simulator is accurate, most of a plan's effect cancels, and the simulator's faster settling counts in the controller's favour. The same guarantee then needs much less history. Model error sets a floor that more history cannot remove.
 
-\textbf{Test systems.} We drew 233 systems with $n\le4$: simulator decay in $[0.5,0.97]$, intended behaviour $F$ with decay in $[0.02,0.9]$, and plant equal to simulator plus random errors of size $M_x\in\{0,0.005,0.02\}$ and $M_u\in\{0,0.02\}$. We used three rates $\lambda$ (25\%, 60\% and 90\% of the way from the slowest decay to 1), $\ell\in\{1,2,4,8\}$, and histories $h_0$, $h_0+2$, $h_0+8$. That gives 7,824 certified tests, assessed with the same exact worst case.
+\textbf{Test systems.} We drew 250 systems with $n\le4$ and kept the 233 whose plant stayed stable after adding the model error: simulator decay in $[0.5,0.97]$, intended behaviour $F$ with decay in $[0.02,0.9]$, and plant equal to simulator plus random errors of size $M_x\in\{0,0.005,0.02\}$ and $M_u\in\{0,0.02\}$. We used three rates $\lambda$ (25\%, 60\% and 90\% of the way from the slowest decay to 1), $\ell\in\{1,2,4,8\}$, and histories $h_0$, $h_0+2$, $h_0+8$. Each system allows up to $3\times4\times3=36$ tests; combinations that never certify below history 300 are dropped, leaving 7,824 certified tests, assessed with the same exact worst case.
 
 \textbf{Evidence.} No test exceeds the limit. This limit is much tighter than Theorem 1's: after the first step the median ratio is 0.39 against 0.21, and the largest is 0.986.
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm3.pdf}
@@ -137,7 +137,7 @@ the same bound holds with $\bar C_{\mathrm{loc}}=\max\{C_A,C_B+C_AM_u\}/(1-\Lamb
 \end{theorem}
 \textbf{Meaning.} Theorem 3 survives mild nonlinearity. Each kind of nonlinearity adds a penalty, and only the plant's own nonlinearity is a floor that history cannot remove.
 
-\textbf{Test systems.} We drew 120 systems with $n\le3$. The plant, simulator and policy each get a term of the form $m\tanh(Gx)$, with random $G$ and size $m\in\{0,0.005,0.01,0.02\}$. We used $\ell\in\{1,3\}$ and the first certified history, giving 238 settings. Each was given 40 random trials over 150 steps: two runs whose starting histories differ by at most 1 per state, plus a single push, persistent noise of size 0.05, or neither. Nonlinear systems have no closed-form worst case, so this is a random search.
+\textbf{Test systems.} We drew 120 systems with $n\le3$; one failed the assumption $\tilde\rho_F<1$, leaving 119. The plant, simulator and policy each get a term of the form $m\tanh(Gx)$, with random $G$ and size $m\in\{0,0.005,0.01,0.02\}$. We used $\ell\in\{1,3\}$ and the first certified history, giving $119\times2=238$ settings. Each was given 40 random trials over 150 steps: two runs whose starting histories differ by at most 1 per state, plus a single push, persistent noise of size 0.05, or neither. Nonlinear systems have no closed-form worst case, so this is a random search.
 
 \textbf{Evidence.} No trial exceeds the limit (largest 0.91).
 \begin{figure}[h]\centering\includegraphics[width=.68\linewidth]{thm4.pdf}
@@ -164,7 +164,7 @@ Suppose the learner reconstructs with error $\epsilon_j$ on its own contexts, an
 \section{Additional checks}
 
 \subsection*{How cautious are the certificates?}
-For 200 further systems with $n\le3$, half of them with sign-flipping controllers, we compared the history at which one-action control is \emph{actually} stable (exact spectral radius below 1 from that history on) with the history each certificate asks for. No certificate ever passed at a history where the system was unstable. The median history needed was 3; the certificates asked for 25 (Theorem 1, standard speed), 9.5 (Theorem 1, most lenient speed) and 12 (Theorem 3). The largest overshoot was a factor of 163.
+For 200 further systems with $n\le3$, each given a sign-flipping controller with probability one half (133 in the end), we compared the history at which one-action control is \emph{actually} stable (exact spectral radius below 1 from that history on) with the history each certificate asks for. No certificate ever passed at a history where the system was unstable. The median history needed was 3; the certificates asked for 25 (Theorem 1, standard speed), 9.5 (Theorem 1, most lenient speed) and 12 (Theorem 3). The largest overshoot was a factor of 163.
 \begin{figure}[h]\centering\includegraphics[width=.68\linewidth]{conservatism.pdf}
 \caption{History requested by each certificate against history actually needed. Every point is on or above the diagonal.}
 \end{figure}
@@ -178,6 +178,62 @@ We recomputed every number printed in the note. Thirteen of fourteen checks repr
 \item The random systems are small ($n\le4$). Theorem 5 is tested on only one controller.
 \item A certificate that holds says nothing about how well the controller imitates its expert; that has to be measured separately.
 \end{itemize}
+
+
+%==================================================================
+\section{Where every number comes from}
+Each number in this document is computed from a saved results file in \texttt{stress\_test/results/}. The table below says how.
+
+\begin{center}\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{2cm}>{\raggedright\arraybackslash}p{8.2cm}>{\raggedright\arraybackslash}p{4.8cm}}
+\toprule
+Number & How it is obtained & File\\
+\midrule
+\endhead
+\multicolumn{3}{l}{\textit{Theorem 1 and 2: main sweep}}\\
+150 & Random systems generated by \texttt{random\_loop} with seed 1. None violated $\rho<1$, so none was skipped. & \texttt{bounds/}\linebreak\texttt{main\_bounds\_all.csv}\\
+54 & Settings per system: 6 chunk lengths $\times$ 3 decay speeds $\times$ 3 histories ($h_0$, $h_0+3$, $h_0+10$). & \\
+8,100 & $150\times54$. Every system got every setting once the search limit on $h_0$ was removed. & \\
+818 & Largest history used in any test, i.e.\ the largest $h_0+10$. & \\
+823 & Number of tests with history above 150; these were the ones missing before the limit was removed. & \\
+0.80, 0.21 & Largest and median, over the 8,100 tests, of (worst response $\div$ limit), with each test's worst taken over all push directions, chunk positions and steps 2--300. & \texttt{impulse\_ratio\_}\linebreak\texttt{after\_first}\\
+0.40 & Same largest value restricted to the 823 tests with history above 150. & \\
+0.9998 & Same largest value including step 1, where the limit equals the push. & \texttt{impulse\_ratio}\\
+0.80 (Thm 2) & Largest upper bound on the worst starting history $\div$ limit, over the 8,100 tests. & \texttt{window\_upper\_ratio}\\
+1,680 & Mid-chunk starts: 120 systems (seed 7) $\times$ every start offset $k_0=1,\dots,\ell-1$ for $\ell\in\{2,3,5,8\}$, i.e.\ $120\times(1+2+4+7)$. & \texttt{bounds/nonaligned.csv}\\
+0.73 & Largest upper bound $\div$ limit over those 1,680 tests. & \\
+\midrule
+\multicolumn{3}{l}{\textit{Theorem 1, settings that are not certified}}\\
+300 & The 150 systems above plus 150 sign-flipping systems (seed 11, $F=-fI$, $f\in[0.6,0.95]$). & \texttt{above\_one/}\linebreak\texttt{above\_one\_all.csv}\\
+1,800 & Certified settings checked: one first-certified history for each of 300 systems $\times$ 6 chunk lengths. & \\
+71,796 & Uncertified settings checked: for each system and chunk length, every history below $h_0$ up to 100, then every tenth. 34,612 random + 37,184 sign-flipping. & \\
+735, 864 & Uncertified settings whose exact long-run growth per step is $\ge1$, in each family. Their share is 2.1\% and 2.3\%; together $1{,}599/71{,}796=2.2\%$. & column \texttt{unstable}\\
+68, 101 & Systems in each family with at least one unstable setting. & \\
+48, 38 & Largest history of any unstable setting in each family. & \\
+$10^{133}$ & Largest growth of a unit push within 300 steps, over all one-action settings. & \texttt{worst\_growth}\\
+\midrule
+\multicolumn{3}{l}{\textit{Theorems 3--5}}\\
+250, 233 & Model-matched systems drawn (seed 2), and kept after the stability check. & \texttt{bounds/model\_bounds.csv}\\
+36, 7,824 & Possible tests per system ($3$ rates $\times$ 4 chunk lengths $\times$ 3 histories), and the number that certified below history 300. & \\
+0.986, 0.39 & Largest and median ratio after step 1 over those tests. & \\
+4,728 & Tests on systems with state-model error $M_x>0$. & \\
+120, 119, 238 & Nonlinear systems drawn (seed 3), kept, and settings (119 $\times$ 2 chunk lengths). & \texttt{bounds/nonlinear.csv}\\
+40, 0.91 & Random trials per setting; largest error $\div$ limit over all 9,520 trials. & \\
+24 & Noise tests: 2 plant versions (linear, sine) $\times$ 4 sizes ($n=2,4,8,16$) $\times$ 3 noise levels. Only the $s=0.59$ case is certified at $(h,\ell)=(40,1)$. & \texttt{bounds/}\linebreak\texttt{reconstruction\_noise.csv}\\
+1.7, $2.7\times10^3$ & Norm of the observability inverse at 2 and 16 states. & \\
+122 & Largest realised state-estimate error: 16 states, noise $10^{-2}$. & \\
+0.004 & Largest response $\div$ limit over the 24 noise tests. & \\
+\midrule
+\multicolumn{3}{l}{\textit{Additional checks}}\\
+200, 133 & Systems in the caution check (seed 4), and how many had a sign-flipping controller. & \texttt{bounds/conservatism.csv}\\
+3, 25, 9.5, 12 & Medians over the 200 systems of: the history from which one action is exactly stable; and the history each certificate first passes at ($\Lambda_{1/2}$, $\Lambda_1$, $\Lambda''$). & \\
+3--8 & Ratio of the certificate medians to the exact median: $25/3\approx8$, $9.5/3\approx3$, $12/3=4$. & \\
+163 & Largest ratio of certified history to exact history over the 200 systems. & \\
+13 of 14 & Claims in the note that our recomputation reproduces. & \texttt{bounds/audit.csv}\\
+0.998 & $\Lambda_1(41,1)=\tfrac{C^2L}{\rho}\cdot\tfrac{\rho^{41}}{1-\rho}=75\times0.9^{41}$ with $\rho=0.9$, $C=1.5$, $L=3$. & \\
+\bottomrule
+\end{longtable}
+\end{center}
 
 \section*{Summary}
 \begin{center}\small
