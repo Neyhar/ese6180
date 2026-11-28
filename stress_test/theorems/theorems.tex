@@ -14,7 +14,7 @@
 \maketitle
 
 \begin{abstract}
-The project notes prove five results about a controller that plans from an outdated reconstruction of the state. Each result gives a score $\Lambda$: when $\Lambda<1$, any disturbance to the system must die out, and must stay below a stated limit at every step. We tried to break each promise on randomly generated systems, using the worst possible disturbance, which we compute exactly. No certified setting ever exceeded its limit. We also checked the other side. When $\Lambda>1$, about 1 setting in 12 is genuinely unstable, while no certified setting is. The scores are safe but cautious: they ask for a median of 3--8 times more history than stability actually needs.
+The project notes prove five results about a controller that plans from an outdated reconstruction of the state. Each result gives a score $\Lambda$: when $\Lambda<1$, any disturbance to the system must die out, and must stay below a stated limit at every step. We tried to break each promise on randomly generated systems, using the worst possible disturbance, which we compute exactly. No certified setting ever exceeded its limit. We also checked the other side. Below the certified threshold, 2\% of 71,796 settings are genuinely unstable, all of them at short history, while none of the 1,800 certified settings is. The scores are safe but cautious: they ask for a median of 3--8 times more history than stability actually needs.
 \end{abstract}
 
 %==================================================================
@@ -82,11 +82,12 @@ then
 \caption{Theorem 1 on all 8,100 certified tests. Left: each dot is one test; height is the worst gap divided by the theorem's limit. Right: the same ratio ignoring the first step.}\label{fig:t1}
 \end{figure}
 
-\textbf{Evidence from the other side: what happens when $\Lambda>1$.} The theorem only promises safety below 1. To see whether the line means anything, we took the same 150 systems, plus 150 whose controller flips sign every step ($F=-fI$ with $f\in[0.6,0.95]$), and tested every \emph{uncertified} setting with shorter history (\texttt{stress\_test/above\_one.py}). Figure~\ref{fig:above} shows the result:
+\textbf{Evidence from the other side: what happens when $\Lambda>1$.} The theorem only promises safety below 1. To see whether the line means anything, we took the same 150 systems, plus 150 whose controller flips sign every step ($F=-fI$ with $f\in[0.6,0.95]$), and tested every \emph{uncertified} setting, for all six chunk lengths: every history from 1 to 100 and every tenth history beyond that, up to the first certified one (\texttt{stress\_test/above\_one.py}). Figure~\ref{fig:above} shows the result:
 \begin{itemize}[nosep]
-\item 433 of 6,099 failing settings (7\%) are truly unstable in the random family, and 589 of 6,506 (9\%) in the sign-flipping family. The worst grows a unit push to about $10^{133}$ in 300 steps.
-\item None of the 1,490 certified settings is unstable.
-\item 67 of the random systems and 101 of the sign-flipping systems have at least one unstable short-history setting.
+\item 735 of 34,612 failing settings (2.1\%) are truly unstable in the random family, and 864 of 37,184 (2.3\%) in the sign-flipping family. The worst grows a unit push to about $10^{133}$ in 300 steps.
+\item Instability only appears at short history: never beyond $h=48$ (random) or $h=38$ (sign-flipping), although uncertified settings run to hundreds of readings.
+\item None of the 1,800 certified settings is unstable.
+\item 68 of the random systems and 101 of the sign-flipping systems have at least one unstable short-history setting.
 \end{itemize}
 So $\Lambda=1$ separates ``guaranteed'' from ``not guaranteed''. It does not separate ``safe'' from ``dangerous'': most failing settings are still stable.
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{above_one.pdf}
@@ -190,7 +191,7 @@ Theorem & Test & Tests & Largest ratio\\
 4. Nonlinear & 40 random trials each & 238 & 0.91\\
 5. Imperfect reconstruction & real sensor-noise errors & 24 & 0.004\\
 \midrule
-$\Lambda>1$ (Theorem 1) & exact stability & 12,605 & 7--9\% unstable\\
+$\Lambda>1$ (Theorem 1) & exact stability & 71,796 & 2.2\% unstable\\
 \bottomrule
 \end{tabular}
 \end{center}

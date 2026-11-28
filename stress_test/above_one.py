@@ -18,7 +18,8 @@ from stress_test import linear_loops as ll
 from stress_test.bounds import random_loop, rand_stable, spectral
 
 OUT = ROOT / "stress_test" / "results" / "above_one"
-ELLS = (1, 2, 3, 5, 8)
+ELLS = (1, 2, 3, 5, 8, 13)
+OUTFILE = "above_one_all.csv"
 
 
 def systems():
@@ -45,16 +46,18 @@ def main():
                 cert.transient_constants(F, rho))
         L = np.linalg.norm(K, 2)
         for ell in ELLS:
-            h0 = next((h for h in range(1, 400) if cert.delay_gain(h, ell, C, L, rho) < 1), 400)
-            hs = sorted({h for h in (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64) if h < h0} | {h0})
+            h0 = next(h for h in range(1, 100000) if cert.delay_gain(h, ell, C, L, rho) < 1)
+            # every uncertified history up to 100, then every 10th up to the first certified one
+            hs = sorted(set(range(1, min(h0, 101))) | set(range(110, h0, 10)) | {h0})
             for h in hs:
                 lam = cert.delay_gain(h, ell, C, L, rho)
                 rate = ll.spectral_rate(A, B, K, F, h, ell)
-                growth = max(float(np.max(x)) for x in ll.impulse_norms(A, B, K, F, h, ell, 300))
+                growth = float(np.max(ll.impulse_norms(A, B, K, F, h, 1, 300)[0])) if ell == 1 else float("nan")
                 rows.append(dict(family=family, system=sid, n=len(A), h=h, ell=ell, Lambda=lam,
                                  certified=lam < 1, rate=rate, unstable=rate >= 1,
                                  worst_growth=growth / np.linalg.norm(B, 2)))
-    with (OUT / "above_one.csv").open("w", newline="") as f:
+        print(family, sid, len(rows), flush=True)
+    with (OUT / OUTFILE).open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=rows[0].keys())
         w.writeheader()
         w.writerows(rows)

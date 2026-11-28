@@ -112,7 +112,7 @@ ax[1].set(ylabel="worst actual response ÷ limit", title="...but the response st
 save(fig, "thm5")
 
 # Above one: what happens when the certificate fails (stress_test/above_one.py).
-r = list(csv.DictReader(open(ROOT / "stress_test" / "results" / "above_one" / "above_one.csv")))
+r = list(csv.DictReader(open(ROOT / "stress_test" / "results" / "above_one" / "above_one_all.csv")))
 fig, ax = plt.subplots(1, 2, figsize=(10.5, 3.9), layout="constrained")
 for a_, fam, t in zip(ax, ("random", "alternating"), ("150 random systems", "150 systems with a sign-flipping controller")):
     s_ = [x for x in r if x["family"] == fam]
