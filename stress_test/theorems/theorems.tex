@@ -1,130 +1,198 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,enumitem}
 \usepackage[hidelinks]{hyperref}
 \newtheorem{theorem}{Theorem}
-\theoremstyle{definition}\newtheorem*{plain}{In plain words}
 \newcommand{\norm}[1]{\lVert #1\rVert}
 \graphicspath{{figures/}}
 \setlength{\parskip}{4pt}
-\title{The Five Stale-State Roll-Forward Theorems:\\Statements, Meaning, and Stress Tests}
+\title{Stress-Testing the Stale-State Roll-Forward Theorems}
 \author{Nihar Ballamudi \and Kyle Horton\\ \small ESE 6180 project}
 \date{November 27, 2026}
 \begin{document}
 \sloppy
 \maketitle
 
-\section*{Setting}
-The controller sees readings $y_t$ of a plant $x_{t+1}=f(x_t,u_t)$. With context $h$ it holds\[z_t=(y_t,\dots,y_{t-h+1},\,u_{t-1},\dots,u_{t-h+1}).\] At each chunk start $t_j=j\ell$ it reconstructs the \emph{old} state $\tilde x_0=\Psi(z_{t_j})=x_{t_j-h+1}$, simulates $\tilde x_{i+1}=\hat f(\tilde x_i,\hat\pi(\tilde x_i))$ with its own model, and applies
-\[
-u_{t_j+k}=\hat\pi(\tilde x_{h-1+k}),\qquad k=0,\dots,\ell-1 .
-\]
-This is \emph{stale-state roll-forward} (SRF). With $h=1$ it is ordinary action chunking. Every theorem below compares two runs of this loop and bounds how far apart they can drift. Here $\zeta$ is their difference over the initial window and $v$ is an extra input added to one run.
+\begin{abstract}
+The project notes prove five results about a controller that plans from an outdated reconstruction of the state. Each result gives a score $\Lambda$: when $\Lambda<1$, any disturbance to the system must die out, and must stay below a stated limit at every step. We tried to break each promise on randomly generated systems, using the worst possible disturbance, which we compute exactly. No certified setting ever exceeded its limit. We also checked the other side. When $\Lambda>1$, about 1 setting in 12 is genuinely unstable, while no certified setting is. The scores are safe but cautious: they ask for a median of 3--8 times more history than stability actually needs.
+\end{abstract}
 
-\paragraph{How we stress-test.} For a linear loop, the response to an extra input $e$ at time $i$ is $\Phi(t,i)Be$. Its worst size over all directions is exactly the matrix norm $\norm{\Phi(t,i)B}_2$. We compute it at every position inside a chunk and compare it with the theorem's bound over 300 steps. A ratio above one would be a genuine counterexample. Earlier experiments only nudged one coordinate at a chunk start. The data is in \texttt{stress\_test/results/bounds/}.
+%==================================================================
+\section{Experiment setup}
 
-%------------------------------------------------------------------
-\section{Delay-aware stability}
-\begin{theorem}[Delay-aware stability]
-Assume the plant is $(C,\rho)$-exponentially incrementally stable in open loop, the simulated closed loop $\tilde x^+=\hat f(\tilde x,\hat\pi(\tilde x))$ is $(C,\rho)$-contracting, $\hat\pi$ is $L$-Lipschitz, and reconstruction is exact. Fix $\alpha\in(0,1)$, $q=\rho^\alpha$, $\lambda=\rho^{1-\alpha}$, and let $N_{h,\ell}(j)=\min\{\ell,\max(0,j\ell-h+1)\}$. If
+\subsection{The controller being tested}
+The plant evolves as $x_{t+1}=Ax_t+B(u_t+v_t)$, where $v_t$ is an outside disturbance. The controller remembers the last $h$ readings (its \emph{history}). Every $\ell$ steps (its \emph{chunk length}), it:
+\begin{enumerate}[nosep]
+\item reconstructs the state from $h-1$ steps ago, $x_{t-h+1}$;
+\item runs its own simulator forward from that old state, under its own policy $u=Kx$, for $h-1+k$ steps;
+\item applies the resulting actions for the next $\ell$ steps, without looking at new readings.
+\end{enumerate}
+For linear systems this is the rule $u_{t+k}=K F^{\,h-1+k}x_{t-h+1}$, where $F=\hat A+\hat BK$ is the closed loop inside the controller's simulator. With $h=1$ it is ordinary action chunking.
+
+\subsection{How each test system is generated}
+All systems are random and drawn with fixed seeds, so the experiment is reproducible. The code is \texttt{stress\_test/bounds.py}, function \texttt{random\_loop}.
+\begin{enumerate}[nosep]
+\item \textbf{Size.} The number of states $n$ is drawn from $\{1,2,3,4\}$.
+\item \textbf{A random stable matrix.} Choose a target decay $r$. Place random eigenvalues in $[-r,r]$ on a diagonal, with one fixed at $\pm r$. Add random entries above the diagonal, scaled by a non-normality level in $\{0,0.3,1\}$. Rotate by a random orthogonal matrix, and rescale so the largest eigenvalue magnitude is exactly $r$. Non-normal matrices can grow briefly before they decay, which is the hardest case for bounds of this kind.
+\item \textbf{Plant} $A$: random stable, $r\in[0.3,0.95]$.
+\item \textbf{Controller's intended behaviour} $F$: random stable, $r\in[0.05,0.95]$.
+\item \textbf{Simulator} $\hat A$: the true plant plus random error of size 0, 0.02 or 0.1. It is rescaled if the error makes it unstable.
+\item \textbf{Input matrix} $B$: the identity 70\% of the time, otherwise the identity plus random mixing.
+\item \textbf{Policy} $K=F-\hat A$, so that inside its own simulator the controller produces exactly $F$.
+\item \textbf{Theorem constants.} $\rho$ is the slower of the decay rates of $A$ and $F$, plus a margin of 0.02. $C$ is the largest temporary growth, $C=\sup_k\norm{M^k}/\rho^k$ for $M\in\{A,F\}$ and for $A^kB$. $L=\norm K$. Systems with $\rho\ge1$ violate the assumptions and are skipped.
+\end{enumerate}
+Theorems 3 and 4 use variants of this recipe with explicitly sized model errors. Theorem 5 uses the fitted controller from the project's hard example. Each is described with its theorem.
+
+\subsection{Which settings are tested}
+For each system we sweep the chunk length $\ell\in\{1,2,3,5,8,13\}$ and the promised decay speed $\alpha\in\{0.25,0.5,0.75\}$. For each pair we find the shortest history $h_0$ the theorem certifies, searching up to 150, and test $h_0$, $h_0+3$ and $h_0+10$. Each certified combination of system, $h$, $\ell$ and $\alpha$ is one test. 150 systems give 7,332 tests.
+
+\subsection{How we test it: the worst possible kick}
+We run two copies of the controlled system from the same state and give one of them a single extra push $v_i=e$. Because the loop is linear, the gap between the copies at a later time is $\Phi(t,i)Be$ for a fixed matrix $\Phi(t,i)$. The largest gap over all pushes of size one is therefore exactly the matrix norm $\norm{\Phi(t,i)B}_2$. We compute it:
+\begin{itemize}[nosep]
+\item for every position of the push inside a chunk, since the controller treats the first and last action of a chunk differently;
+\item at every step for 300 steps after the push.
+\end{itemize}
+For differences in the \emph{starting history}, the worst case is not a single matrix norm. We bound it from above by summing the norms of the per-state blocks, and from below by searching for the worst history directly. We repeat an alternating ascent three times, 60 iterations each. This is far harsher than the earlier experiments, which pushed one coordinate by 0.02 at the start of a chunk.
+
+\subsection{How we assess the result}
+\begin{itemize}[nosep]
+\item \textbf{Is the promise kept?} We divide the gap by the theorem's limit at the same step and keep the largest ratio over the 300 steps. A ratio above 1 is a counterexample to the theorem.
+\item \textbf{Does it blow up?} We compute the exact long-run change per step: the spectral radius of the map from one chunk start to the next, taken to the power $1/\ell$. If it is at least 1, some disturbance grows forever. We also record the largest growth of a unit push within 300 steps.
+\end{itemize}
+
+%==================================================================
+\section{The theorems and the evidence}
+
+\subsection*{Theorem 1: delay-aware stability}
+\begin{theorem}
+Assume the plant is $(C,\rho)$-exponentially incrementally stable, the controller's simulated loop is $(C,\rho)$-contracting, the policy is $L$-Lipschitz, and reconstruction is exact. Fix $\alpha\in(0,1)$, $q=\rho^\alpha$, $\lambda=\rho^{1-\alpha}$ and $N_{h,\ell}(j)=\min\{\ell,\max(0,j\ell-h+1)\}$. If
 \[
 \Lambda_\alpha(h,\ell)=\frac{C^2L}{\rho}\sum_{j\ge1}N_{h,\ell}(j)\,q^{j\ell}<1,
 \]
-then for all $t\ge1$
+then
 \[
-\norm{x_t-x'_t}\le\bar C\lambda^t\zeta+\bar C\sum_{i<t}\lambda^{t-1-i}\norm{v_i},
-\qquad
-\bar C=C\Big(1+\frac{C^2L\,\bar\Sigma_\alpha}{\rho(1-\Lambda_\alpha)}\Big).
+\norm{x_t-x'_t}\le\bar C\lambda^t\zeta+\bar C\sum_{i<t}\lambda^{t-1-i}\norm{v_i}\quad\text{for all } t\ge1,
+\qquad \bar C=C\Big(1+\frac{C^2L\bar\Sigma_\alpha}{\rho(1-\Lambda_\alpha)}\Big).
 \]
 \end{theorem}
-\begin{plain}
-A controller that acts on an outdated state can feed its own earlier actions back into itself, a bit like steering on a delayed video feed. $\Lambda$ scores how strong that echo can be. $N_{h,\ell}(j)$ counts how many actions from $j$ chunks ago had already touched the old state the controller starts from, and each is discounted because the model calms things down. If the score is below one, any knock to the system fades instead of snowballing, at a guaranteed speed and under a stated ceiling. Looking further back makes the score smaller, so enough history always earns the guarantee. The price of using only worst-case sizes ($C$, $\rho$, $L$) is caution: the theorem often asks for far more history than is actually needed.
-\end{plain}
+\textbf{Meaning.} Acting on an old state lets the controller's earlier actions echo back into its decisions. $\Lambda$ measures that echo. Below 1, every disturbance fades at rate $\lambda$ and never exceeds the stated limit. More history lowers $\Lambda$.
+
+\textbf{Evidence that the promise holds.} Figure~\ref{fig:t1} shows all 7,332 certified tests. No ratio exceeds 1. The tests that touch 1 do so only on the first step after the push. There the limit equals the push itself, so equality is expected by construction. After the first step the largest ratio was 0.79 and the median 0.20.
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm1.pdf}
-\caption{\textbf{Stress test of Theorem 1.} Each dot is one test. We built 150 random systems and, for each, every combination of history length $h$, chunk length $\ell$ and promised decay speed that the theorem certifies (7,332 tests). In each test we hit the system with the worst possible one-time kick, the one in the direction and at the moment within a chunk that hurts most, which we can compute exactly because the systems are linear. We then measured how big the effect got compared with the limit the theorem promises. A dot above the dashed line would mean the theorem is wrong. \textbf{Left:} no dot is above the line. The dots that touch it all sit at the far left, where the certificate passes easily. There the promised limit is essentially the size of the kick itself, so on the very first step the effect equals the limit by definition; it only shrinks after that. The straight upper edge is that first-step effect. \textbf{Right:} ignoring that first step, the worst test used 79\% of the limit, and the typical test about 20\%. The theorem is safe, with plenty of room to spare.}
+\caption{Theorem 1 on 7,332 certified tests. Left: each dot is one test; height is the worst gap divided by the theorem's limit. Right: the same ratio ignoring the first step.}\label{fig:t1}
 \end{figure}
 
-%------------------------------------------------------------------
-\section{Closed-loop incremental input-to-state stability}
-\begin{theorem}[Closed-loop E$\delta$ISS]
-Under the assumptions of Theorem~1, suppose in addition that reconstruction is $L_\Psi$-Lipschitz in the context norm and that $\Lambda_\alpha(h,\ell)<1$. Then any two closed-loop trajectories with chunk-aligned starts, arbitrary plant-consistent initial contexts $z_0,z'_0$, and arbitrary input perturbations $v,v'$ satisfy
+\textbf{Evidence from the other side: what happens when $\Lambda>1$.} The theorem only promises safety below 1. To see whether the line means anything, we took the same 150 systems, plus 150 whose controller flips sign every step ($F=-fI$ with $f\in[0.6,0.95]$), and tested every \emph{uncertified} setting with shorter history (\texttt{stress\_test/above\_one.py}). Figure~\ref{fig:above} shows the result:
+\begin{itemize}[nosep]
+\item 433 of 6,099 failing settings (7\%) are truly unstable in the random family, and 589 of 6,506 (9\%) in the sign-flipping family. The worst grows a unit push to about $10^{133}$ in 300 steps.
+\item None of the 1,490 certified settings is unstable.
+\item 67 of the random systems and 101 of the sign-flipping systems have at least one unstable short-history setting.
+\end{itemize}
+So $\Lambda=1$ separates ``guaranteed'' from ``not guaranteed''. It does not separate ``safe'' from ``dangerous'': most failing settings are still stable.
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{above_one.pdf}
+\caption{Certificate score against the true long-run growth per step. Red: a disturbance grows forever. Every red dot lies to the right of the dashed line $\Lambda=1$.}\label{fig:above}
+\end{figure}
+
+\subsection*{Theorem 2: stability from any starting history}
+\begin{theorem}
+Under the assumptions of Theorem 1, with reconstruction $L_\Psi$-Lipschitz and $\Lambda_\alpha(h,\ell)<1$, any two closed-loop runs with chunk-aligned starts, any initial histories $z_0,z'_0$ and any disturbances $v,v'$ satisfy
 \[
-\norm{\delta x_t}\le\bar C\,C(1+L_\Psi)\,\lambda^{t}\norm{\delta z_0}_{\mathcal Z}+\bar C\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i}.
+\norm{\delta x_t}\le\bar C\,C(1+L_\Psi)\lambda^t\norm{\delta z_0}_{\mathcal Z}+\bar C\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i}.
 \]
 \end{theorem}
-\begin{plain}
-This is the ``it doesn't matter how you started'' version of Theorem 1. Take any two runs of the controller, with different histories in memory and different disturbances along the way. They converge toward each other, and whatever separates them at the start or later is forgotten exponentially. It is the standard notion of a reliably stable closed loop, and it no longer needs the old restriction $\ell\ge h-1$. The note leaves one case open: starting in the middle of a chunk, where the pending plan reads a state older than the stated window.
-\end{plain}
+\textbf{Meaning.} Differences in what the controller remembers at the start are forgotten exponentially. The note proves this only when the controller starts at the beginning of a chunk.
+
+\textbf{Evidence.} For every certified test we bounded the worst starting history from above and searched for it from below. The two agree to four digits, and both stay under the limit (largest 0.79). We also tested the case the note leaves open: starting $k_0$ actions into a chunk, with the initial difference measured over the $h+k_0$ states the pending plan actually reads. All 1,680 such tests, from 120 further systems, stay under the limit (largest 0.73).
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm2.pdf}
-\caption{\textbf{Stress test of Theorem 2.} Theorem 2 promises that the starting history doesn't matter: any difference between two runs at the start fades away. \textbf{Left:} for each of the 7,332 tests from Theorem 1, we searched for the starting history that would make the two runs drift furthest apart. The horizontal axis is the worst history our search found, and the vertical axis is the most any history could possibly do. Every dot is below the limit, and the dots sit on the diagonal, so our search found essentially the true worst case. \textbf{Right:} the note only proves the theorem when the controller starts at the beginning of a chunk. Here we started it partway through a chunk instead, 1,680 times. Every case stayed under the limit (worst 73\%), which suggests the theorem also holds there.}
+\caption{Theorem 2. Left: worst starting history, upper estimate against the best found. Right: starts in the middle of a chunk.}
 \end{figure}
 
-%------------------------------------------------------------------
-\clearpage
-\section{Model-matched stability}
-\begin{theorem}[Model-matched stability]
-Let the simulator and policy be linear, $\hat f(x,u)=\hat Ax+\hat Bu$ and $\hat\pi(x)=Kx$, with $\hat A_{\mathrm{cl}}=\hat A+\hat BK$. Let the plant be $f=\hat Ax+\hat Bu+\Delta(x,u)$ with $\Delta$ Lipschitz ($M_x$ in $x$, $M_u$ in $u$). Assume $\norm{\hat A^n}\le C_A\rho_A^n$, $\norm{\hat A^n\hat B}\le C_B\rho_A^n$, $\norm{\hat A_{\mathrm{cl}}^n}\le C_F\rho_F^n$, and exact reconstruction. Fix $\lambda\in(\max\{\rho_A,\rho_F\},1)$, $q_A=\rho_A/\lambda$, $q_F=\rho_F/\lambda$. If
+\subsection*{Theorem 3: model-matched stability}
+\begin{theorem}
+Let the simulator and policy be linear, $\hat f=\hat Ax+\hat Bu$, $\hat\pi=Kx$, $\hat A_{\mathrm{cl}}=\hat A+\hat BK$. Let the plant be $\hat Ax+\hat Bu+\Delta(x,u)$ with $\Delta$ Lipschitz ($M_x$ in $x$, $M_u$ in $u$), with $\norm{\hat A^n}\le C_A\rho_A^n$, $\norm{\hat A^n\hat B}\le C_B\rho_A^n$ and $\norm{\hat A_{\mathrm{cl}}^n}\le C_F\rho_F^n$. For $\lambda\in(\max\{\rho_A,\rho_F\},1)$, $q_A=\rho_A/\lambda$, $q_F=\rho_F/\lambda$, if
 \begin{multline*}
-\Lambda''=C_AC_Fq_F^{\,h-1}\Big[q_A+q_F+\frac{q_A^\ell+q_F^\ell}{1-q_A^\ell}\Big]\\
-+\frac{C_AC_FLM_u\,q_F^{\,h-1}}{\lambda(1-q_A)}+\frac{C_AM_x}{\lambda(1-q_A)}<1,
+\Lambda''=C_AC_Fq_F^{\,h-1}\Big[q_A+q_F+\frac{q_A^\ell+q_F^\ell}{1-q_A^\ell}\Big]\\+\frac{C_AC_FLM_u\,q_F^{\,h-1}}{\lambda(1-q_A)}+\frac{C_AM_x}{\lambda(1-q_A)}<1,
 \end{multline*}
-then the bound of Theorem~1 holds with $\bar C''=\max\{C_A,\,C_B+C_AM_u\}/(1-\Lambda'')$.
+then Theorem 1's bound holds with $\bar C''=\max\{C_A,C_B+C_AM_u\}/(1-\Lambda'')$.
 \end{theorem}
-\begin{plain}
-Theorem 1 is pessimistic: it charges every action the full policy gain and treats the model as no faster than the plant. If the model really matches the plant, most of a plan's effect cancels, because the plant does exactly what was predicted. The model's own faster settling ($\rho_F<\rho_A$) can also be credited. So a good model buys the same guarantee with much less history. The three terms read as: the matched part, which shrinks with history; the cost of input-model error; and the cost of state-model error. That last term is a floor that no amount of history removes, so an inaccurate model cannot be rescued by looking further back.
-\end{plain}
+\textbf{Meaning.} If the simulator is accurate, most of a plan's effect cancels, and the simulator's faster settling counts in the controller's favour. The same guarantee then needs much less history. Model error sets a floor that more history cannot remove.
+
+\textbf{Test systems.} We drew 233 systems with $n\le4$: simulator decay in $[0.5,0.97]$, intended behaviour $F$ with decay in $[0.02,0.9]$, and plant equal to simulator plus random errors of size $M_x\in\{0,0.005,0.02\}$ and $M_u\in\{0,0.02\}$. We used three rates $\lambda$ (25\%, 60\% and 90\% of the way from the slowest decay to 1), $\ell\in\{1,2,4,8\}$, and histories $h_0$, $h_0+2$, $h_0+8$. That gives 7,824 certified tests, assessed with the same exact worst case.
+
+\textbf{Evidence.} No test exceeds the limit. This limit is much tighter than Theorem 1's: after the first step the median ratio is 0.39 against 0.20, and the largest is 0.986.
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm3.pdf}
-\caption{\textbf{Stress test of Theorem 3.} Theorem 3 gives a sharper limit when the controller's simulator is a good model of the real system. We built 233 random systems, some with a perfect simulator (green) and some slightly wrong (red), and again applied the worst possible kick. \textbf{Left:} every test stayed under the limit. \textbf{Right:} compared with Theorem 1 (blue), Theorem 3's limit (orange) sits much closer to what actually happens; the worst test reached 98.6\% of it. A tight limit that still never breaks is exactly what you want from a theorem.}
+\caption{Theorem 3. Left: green, exact simulator; red, simulator with errors. Right: how close each theorem's limit comes to reality.}
 \end{figure}
 
-%------------------------------------------------------------------
-\section{Nonlinear model-matched stability}
-\begin{theorem}[Nonlinear model-matched stability]
-Keep a linear design $(\hat A,\hat B,K)$, but let the plant, simulator and policy be nonlinear through remainders: $f=\hat Ax+\hat Bu+\Delta$, $\hat\pi=Kx+\nu(x)$, $F(x)=\hat A_{\mathrm{cl}}x+N(x)$, with Lipschitz constants $M_x,M_u,M_\pi,M_F$ on a region that the trajectories stay in. With $\tilde\rho_F=\rho_F+C_FM_F$, $\tilde q=\tilde\rho_F/\lambda$ and $\Theta_h=\sup_{D\ge h-1}(\tilde q^D-q_F^D)$, if
+\subsection*{Theorem 4: nonlinear model-matched stability}
+\begin{theorem}
+Keep the linear design $(\hat A,\hat B,K)$, but let plant, simulator and policy have nonlinear remainders with Lipschitz constants $M_x,M_u,M_\pi,M_F$ on a region the trajectories stay in. With $\tilde\rho_F=\rho_F+C_FM_F$, $\tilde q=\tilde\rho_F/\lambda$ and $\Theta_h=\sup_{D\ge h-1}(\tilde q^D-q_F^D)$, if
 \begin{multline*}
-\Lambda_{\mathrm{loc}}=C_AC_Fq_F^{\,h-1}\Big[q_A+q_F+\tfrac{q_A^\ell+q_F^\ell}{1-q_A^\ell}\Big]\\
+\Lambda_{\mathrm{loc}}=C_AC_Fq_F^{\,h-1}\Big[q_A+q_F+\tfrac{q_A^\ell+q_F^\ell}{1-q_A^\ell}\Big]
 +\frac{C_BC_F(L\Theta_h+M_\pi\tilde q^{\,h-1})}{\lambda(1-q_A)}\\
 +\frac{C_AC_FM_u(L+M_\pi)\tilde q^{\,h-1}+C_AM_x}{\lambda(1-q_A)}<1,
 \end{multline*}
-then the same decay bound holds with $\bar C_{\mathrm{loc}}=\max\{C_A,C_B+C_AM_u\}/(1-\Lambda_{\mathrm{loc}})$.
+the same bound holds with $\bar C_{\mathrm{loc}}=\max\{C_A,C_B+C_AM_u\}/(1-\Lambda_{\mathrm{loc}})$.
 \end{theorem}
-\begin{plain}
-Real systems are not exactly linear. This says Theorem 3 survives small nonlinear deviations in the plant, the model and the policy. Each kind of nonlinearity adds a penalty proportional to its size. Most of those penalties still shrink as history grows. Only the plant's own nonlinearity, $M_x$, acts as a fixed floor. The result is local: it holds wherever the nonlinear parts stay mild.
-\end{plain}
-\begin{figure}[h]\centering\includegraphics[width=.65\linewidth]{thm4.pdf}
-\caption{\textbf{Stress test of Theorem 4.} Theorem 4 extends Theorem 3 to systems that are slightly nonlinear. We added nonlinear terms of growing size (colours) to the plant, the simulator and the controller, then tried 40 random kicks and starting histories on each of 238 certified settings. Every test stayed under the limit (worst 91\%). The pattern is the same as before: settings that pass the certificate easily come closest to the limit, because their limit is smallest. Unlike the linear tests, this is a random search rather than a guaranteed worst case.}
+\textbf{Meaning.} Theorem 3 survives mild nonlinearity. Each kind of nonlinearity adds a penalty, and only the plant's own nonlinearity is a floor that history cannot remove.
+
+\textbf{Test systems.} We drew 120 systems with $n\le3$. The plant, simulator and policy each get a term of the form $m\tanh(Gx)$, with random $G$ and size $m\in\{0,0.005,0.01,0.02\}$. We used $\ell\in\{1,3\}$ and the first certified history, giving 238 settings. Each was given 40 random trials over 150 steps: two runs whose starting histories differ by at most 1 per state, plus a single push, persistent noise of size 0.05, or neither. Nonlinear systems have no closed-form worst case, so this is a random search.
+
+\textbf{Evidence.} No trial exceeds the limit (largest 0.91).
+\begin{figure}[h]\centering\includegraphics[width=.68\linewidth]{thm4.pdf}
+\caption{Theorem 4: worst trial out of 40 for each certified setting, coloured by the size of the nonlinearity.}
 \end{figure}
 
-%------------------------------------------------------------------
-\clearpage
-\section{Imperfect reconstruction}
-\begin{theorem}[Bounded or vanishing reconstruction errors]
-Suppose the learner uses an imperfect estimate $\hat\Psi=\Psi+\varepsilon$. Let $\epsilon_j=\norm{\varepsilon(z_{t_j})}$ be the errors on its own contexts, and suppose an exact-reconstruction certificate (any of Theorems 1--4) holds with $\norm{\hat\pi(F^Da)-\hat\pi(F^Db)}\le c_\pi\rho_\pi^D\norm{a-b}$. Then, against the exact-reconstruction loop,
+\subsection*{Theorem 5: imperfect reconstruction}
+\begin{theorem}
+Suppose the learner reconstructs with error $\epsilon_j$ on its own contexts, and an exact-reconstruction certificate holds with $\norm{\hat\pi(F^Da)-\hat\pi(F^Db)}\le c_\pi\rho_\pi^D\norm{a-b}$. Then, against the exact-reconstruction loop,
 \[
-\norm{\delta x_t}\le\bar C\lambda^t\zeta+\bar C\sum_{i<t}\lambda^{t-1-i}\Big(\norm{v_i}+c_\pi\rho_\pi^{\,h-1+(i\bmod\ell)}\,\epsilon_{\lfloor i/\ell\rfloor}\Big).
+\norm{\delta x_t}\le\bar C\lambda^t\zeta+\bar C\sum_{i<t}\lambda^{t-1-i}\Big(\norm{v_i}+c_\pi\rho_\pi^{\,h-1+(i\bmod\ell)}\epsilon_{\lfloor i/\ell\rfloor}\Big).
 \]
-Bounded errors give a bounded offset $\frac{\bar C}{1-\lambda}c_\pi\rho_\pi^{h-1}\bar\epsilon$, and errors that vanish give convergence.
 \end{theorem}
-\begin{plain}
-Noisy sensors mean the controller's guess of the old state is wrong. This theorem says that a wrong guess behaves like one more disturbance, and a shrunken one. The mistake only reaches the actions after being run through $h-1$ steps of the calming model, so it is multiplied by $\rho_\pi^{h-1}$. Long history therefore forgives a poor estimator. The flip side: the theorem says nothing about how large $\epsilon$ is, and in high dimension it can be very large.
-\end{plain}
+\textbf{Meaning.} A wrong state estimate acts like an extra disturbance. It is shrunk by the $h-1$ simulated steps before it reaches an action, so long history forgives a poor estimator.
+
+\textbf{Test system.} We used the fitted controller from the project's hard example (scaled plant $s=0.59$, history 40, one action per plan, $n=2,4,8,16$) on its 40 test starts. We added Gaussian noise of standard deviation $10^{-6}$, $10^{-4}$ or $10^{-2}$ to every reading. We recorded the realised reconstruction errors and compared the noisy run with the noise-free one.
+
+\textbf{Evidence.} Reconstruction gets dramatically worse with size: errors reach about 120 at 16 states. Even so, the gap stays at most 0.4\% of the limit.
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm5.pdf}
-\caption{\textbf{Stress test of Theorem 5.} Theorem 5 says a wrong estimate of the state is harmless as long as the controller looks far enough back, because its simulator shrinks the error before it reaches an action. We added noise to every sensor reading of the hard-example controller (history 40, one action per plan). \textbf{Left:} estimating the hidden state gets dramatically harder in bigger systems. At 16 states with the largest noise, the estimate is off by about 120. \textbf{Right:} even so, the effect on the system stays far under the theorem's limit (at most 0.4\% of it), because looking 40 steps back shrinks the error that much. The three noise levels give the same ratio, so their lines lie on top of each other: the response and the limit both scale with the noise.}
+\caption{Theorem 5. Left: largest state-estimate error. Right: gap divided by limit. The three noise lines coincide because the gap and the limit both scale with the noise.}
 \end{figure}
+
+%==================================================================
+\section{Additional checks}
+
+\subsection*{How cautious are the certificates?}
+For 200 further systems with $n\le3$, half of them with sign-flipping controllers, we compared the history at which one-action control is \emph{actually} stable (exact spectral radius below 1 from that history on) with the history each certificate asks for. No certificate ever passed at a history where the system was unstable. The median history needed was 3; the certificates asked for 25 (Theorem 1, standard speed), 9.5 (Theorem 1, most lenient speed) and 12 (Theorem 3). The largest overshoot was a factor of 163.
+\begin{figure}[h]\centering\includegraphics[width=.68\linewidth]{conservatism.pdf}
+\caption{History requested by each certificate against history actually needed. Every point is on or above the diagonal.}
+\end{figure}
+
+\subsection*{Are the note's own numbers right?}
+We recomputed every number printed in the note. Thirteen of fourteen checks reproduce exactly. These include the closed-form sums (matching brute force to $2\times10^{-13}$), $h_1=95$, the $\ell_{\min}$ and $\lambda^*$ tables, the sawtooth example, and the monotonicity claims on 400 random parameter sets. The single discrepancy is an off-by-one: with $\rho=0.9$, $C=1.5$, $L=3$, some decay rate is already certified at $h=41$ ($\Lambda_1=0.998$), whereas the note says $h>41$ is needed.
+
+\subsection*{Limitations}
+\begin{itemize}[nosep]
+\item The linear tests are exact worst cases. The nonlinear test (Theorem 4) is a random search and could miss rare bad cases.
+\item The random systems are small ($n\le4$). Theorem 5 is tested on only one controller.
+\item A certificate that holds says nothing about how well the controller imitates its expert; that has to be measured separately.
+\end{itemize}
 
 \section*{Summary}
 \begin{center}\small
-\begin{tabular}{p{4.2cm}p{4.6cm}rr}
+\begin{tabular}{p{4cm}p{5cm}rr}
 \toprule
-Theorem & Test & Settings & Largest ratio\\
+Theorem & Test & Tests & Largest ratio\\
 \midrule
 1. Delay-aware & exact worst case & 7,332 & 0.79\\
-2. Closed-loop E$\delta$ISS & worst initial history; mid-chunk starts & 7,332; 1,680 & 0.79; 0.73\\
+2. Any starting history & worst history; mid-chunk starts & 7,332; 1,680 & 0.79; 0.73\\
 3. Model-matched & exact worst case & 7,824 & 0.986\\
-4. Nonlinear model-matched & adversarial random trials & 238 & 0.91\\
-5. Imperfect reconstruction & realised sensor-noise errors & 24 & 0.004\\
+4. Nonlinear & 40 random trials each & 238 & 0.91\\
+5. Imperfect reconstruction & real sensor-noise errors & 24 & 0.004\\
+\midrule
+$\Lambda>1$ (Theorem 1) & exact stability & 12,605 & 7--9\% unstable\\
 \bottomrule
 \end{tabular}
 \end{center}
-None of the five bounds was ever exceeded. They are \emph{sufficient} conditions only. In our tests the certificates asked for a median of 3--8 times more history than exact stability required, and none of them predicts when a chunk is actually \emph{necessary}. The companion report (\texttt{stress\_test/report/main.pdf}) answers that empirically.
+Ratios are measured after the first step for Theorems 1--3. The Theorem 2 figure for the worst starting history includes all steps. All data is in \texttt{stress\_test/results/}.
 \end{document}

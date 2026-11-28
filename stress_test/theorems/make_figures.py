@@ -110,3 +110,38 @@ ax[0].set(ylabel="largest error in the state estimate", title="Noisy sensors giv
 ax[0].legend()
 ax[1].set(ylabel="worst actual response ÷ limit", title="...but the response stays far under the limit", ylim=(1e-6, 5))
 save(fig, "thm5")
+
+# Above one: what happens when the certificate fails (stress_test/above_one.py).
+r = list(csv.DictReader(open(ROOT / "stress_test" / "results" / "above_one" / "above_one.csv")))
+fig, ax = plt.subplots(1, 2, figsize=(10.5, 3.9), layout="constrained")
+for a_, fam, t in zip(ax, ("random", "alternating"), ("150 random systems", "150 systems with a sign-flipping controller")):
+    s_ = [x for x in r if x["family"] == fam]
+    L, R = col(s_, "Lambda"), col(s_, "rate"); u = R >= 1
+    a_.scatter(L[~u], R[~u], s=4, alpha=.35, color="#1f77b4", label="kick dies out")
+    a_.scatter(L[u], R[u], s=6, alpha=.6, color="#d62728", label="kick grows forever")
+    a_.axvline(1, color="k", ls="--", lw=.8); a_.axhline(1, color="gray", ls=":", lw=.8)
+    a_.set_xscale("log")
+    a_.set(xlabel="certificate score $\\Lambda$ (left of dashed line: safety promised)",
+           ylabel="long-run change in a kick per step\n(above 1 = it grows)", title=t, ylim=(0, 1.6))
+    a_.text(.97, .97, f"unstable: {u[L >= 1].sum()} of {(L >= 1).sum()} failing settings\n"
+            f"unstable: 0 of {(L < 1).sum()} certified settings", transform=a_.transAxes,
+            ha="right", va="top", fontsize=8.5, bbox=dict(fc="white", ec="0.8"))
+    a_.legend(loc="lower left")
+save(fig, "above_one")
+
+# Conservatism: history the certificate asks for vs history actually needed.
+c = read("conservatism.csv")
+fig, ax = plt.subplots(figsize=(6.4, 4), layout="constrained")
+jit = np.random.default_rng(0)
+for k, lab, cl, mk in (("cert_half_from", "Theorem 1 at the standard speed ($\\alpha=1/2$)", "#1f77b4", "o"),
+                       ("cert_any_rate_from", "Theorem 1 at the most lenient speed", "#ff7f0e", "s"),
+                       ("cert_model_from", "Theorem 3 (model-based)", "#2ca02c", "^")):
+    pts = [(float(x["exact_stable_from"]), float(x[k])) for x in c if x["exact_stable_from"] and x[k]]
+    xx, yy = map(np.array, zip(*pts))
+    ax.scatter(xx * np.exp(jit.normal(0, .04, len(xx))), yy, s=10, alpha=.6, color=cl, marker=mk, label=lab)
+ax.plot([1, 500], [1, 500], "k--", lw=.8, label="asks for exactly what is needed")
+ax.set(xscale="log", yscale="log", xlim=(.8, 80), ylim=(1, 500),
+       xlabel="history actually needed for one-action control to be stable",
+       ylabel="history the certificate asks for", title="The certificates are safe but cautious")
+ax.legend(fontsize=7.5)
+save(fig, "conservatism")
