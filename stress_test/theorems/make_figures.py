@@ -19,7 +19,7 @@ def save(fig, name):
 
 
 # Theorem 1: how close the worst disturbance came to the promised limit.
-m = read("main_bounds.csv")
+m = read("main_bounds_all.csv")
 fig, ax = plt.subplots(1, 2, figsize=(10.5, 3.9), layout="constrained")
 for a, c in zip(("0.25", "0.5", "0.75"), ("#1f77b4", "#ff7f0e", "#2ca02c")):
     s = [r for r in m if r["alpha"] == a]

@@ -176,7 +176,7 @@ def random_loop(rng):
     return dict(n=n, nonnormal=nonnormal, mismatch=mismatch, A=A, B=B, Ahat=Ahat, Bhat=Bhat, K=K, F=F)
 
 
-def main_bounds(systems=150, seed=1):
+def main_bounds(systems=150, seed=1, h_cap=150, out="main_bounds.csv"):
     """Theorem 1 (with E-delta-ISS): every certified (h, l, alpha) on a grid, exact worst case."""
     rng = np.random.default_rng(seed)
     rows, skipped = [], 0
@@ -192,7 +192,7 @@ def main_bounds(systems=150, seed=1):
         L = np.linalg.norm(K, 2)
         for alpha in (.25, .5, .75):
             for ell in (1, 2, 3, 5, 8, 13):
-                h0 = next((h for h in range(1, 151) if cert.delay_gain(h, ell, C, L, rho, alpha) < 1), None)
+                h0 = next((h for h in range(1, h_cap + 1) if cert.delay_gain(h, ell, C, L, rho, alpha) < 1), None)
                 if h0 is None:
                     continue
                 for h in sorted({h0, h0 + 3, h0 + 10}):
@@ -208,8 +208,8 @@ def main_bounds(systems=150, seed=1):
                                      true_rate=ll.spectral_rate(A, B, K, F, h, ell)))
         if sid % 10 == 0:
             print(f"  main_bounds system {sid}: {len(rows)} settings, {time.time() - T0:.0f}s", flush=True)
-            write("main_bounds.csv", rows)
-    write("main_bounds.csv", rows)
+            write(out, rows)
+    write(out, rows)
     return rows, skipped
 
 

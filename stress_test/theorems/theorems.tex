@@ -44,7 +44,7 @@ All systems are random and drawn with fixed seeds, so the experiment is reproduc
 Theorems 3 and 4 use variants of this recipe with explicitly sized model errors. Theorem 5 uses the fitted controller from the project's hard example. Each is described with its theorem.
 
 \subsection{Which settings are tested}
-For each system we sweep the chunk length $\ell\in\{1,2,3,5,8,13\}$ and the promised decay speed $\alpha\in\{0.25,0.5,0.75\}$. For each pair we find the shortest history $h_0$ the theorem certifies, searching up to 150, and test $h_0$, $h_0+3$ and $h_0+10$. Each certified combination of system, $h$, $\ell$ and $\alpha$ is one test. 150 systems give 7,332 tests.
+For each system we sweep the chunk length $\ell\in\{1,2,3,5,8,13\}$ and the promised decay speed $\alpha\in\{0.25,0.5,0.75\}$. For each pair we find the shortest history $h_0$ the theorem certifies, with no upper limit (the longest needed was 818), and test $h_0$, $h_0+3$ and $h_0+10$. Each combination of system, $h$, $\ell$ and $\alpha$ is one test, so every system gets all $6\times3\times3=54$ tests: 8,100 in total.
 
 \subsection{How we test it: the worst possible kick}
 We run two copies of the controlled system from the same state and give one of them a single extra push $v_i=e$. Because the loop is linear, the gap between the copies at a later time is $\Phi(t,i)Be$ for a fixed matrix $\Phi(t,i)$. The largest gap over all pushes of size one is therefore exactly the matrix norm $\norm{\Phi(t,i)B}_2$. We compute it:
@@ -77,9 +77,9 @@ then
 \end{theorem}
 \textbf{Meaning.} Acting on an old state lets the controller's earlier actions echo back into its decisions. $\Lambda$ measures that echo. Below 1, every disturbance fades at rate $\lambda$ and never exceeds the stated limit. More history lowers $\Lambda$.
 
-\textbf{Evidence that the promise holds.} Figure~\ref{fig:t1} shows all 7,332 certified tests. No ratio exceeds 1. The tests that touch 1 do so only on the first step after the push. There the limit equals the push itself, so equality is expected by construction. After the first step the largest ratio was 0.79 and the median 0.20.
+\textbf{Evidence that the promise holds.} Figure~\ref{fig:t1} shows all 8,100 certified tests. No ratio exceeds 1. The tests that touch 1 do so only on the first step after the push. There the limit equals the push itself, so equality is expected by construction. After the first step the largest ratio was 0.80 and the median 0.21. The 823 tests that need more than 150 readings of history are among the safest: their largest ratio is 0.40.
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm1.pdf}
-\caption{Theorem 1 on 7,332 certified tests. Left: each dot is one test; height is the worst gap divided by the theorem's limit. Right: the same ratio ignoring the first step.}\label{fig:t1}
+\caption{Theorem 1 on all 8,100 certified tests. Left: each dot is one test; height is the worst gap divided by the theorem's limit. Right: the same ratio ignoring the first step.}\label{fig:t1}
 \end{figure}
 
 \textbf{Evidence from the other side: what happens when $\Lambda>1$.} The theorem only promises safety below 1. To see whether the line means anything, we took the same 150 systems, plus 150 whose controller flips sign every step ($F=-fI$ with $f\in[0.6,0.95]$), and tested every \emph{uncertified} setting with shorter history (\texttt{stress\_test/above\_one.py}). Figure~\ref{fig:above} shows the result:
@@ -102,7 +102,7 @@ Under the assumptions of Theorem 1, with reconstruction $L_\Psi$-Lipschitz and $
 \end{theorem}
 \textbf{Meaning.} Differences in what the controller remembers at the start are forgotten exponentially. The note proves this only when the controller starts at the beginning of a chunk.
 
-\textbf{Evidence.} For every certified test we bounded the worst starting history from above and searched for it from below. The two agree to four digits, and both stay under the limit (largest 0.79). We also tested the case the note leaves open: starting $k_0$ actions into a chunk, with the initial difference measured over the $h+k_0$ states the pending plan actually reads. All 1,680 such tests, from 120 further systems, stay under the limit (largest 0.73).
+\textbf{Evidence.} For every certified test we bounded the worst starting history from above and searched for it from below. The two agree to four digits, and both stay under the limit (largest 0.80). We also tested the case the note leaves open: starting $k_0$ actions into a chunk, with the initial difference measured over the $h+k_0$ states the pending plan actually reads. All 1,680 such tests, from 120 further systems, stay under the limit (largest 0.73).
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm2.pdf}
 \caption{Theorem 2. Left: worst starting history, upper estimate against the best found. Right: starts in the middle of a chunk.}
 \end{figure}
@@ -119,7 +119,7 @@ then Theorem 1's bound holds with $\bar C''=\max\{C_A,C_B+C_AM_u\}/(1-\Lambda'')
 
 \textbf{Test systems.} We drew 233 systems with $n\le4$: simulator decay in $[0.5,0.97]$, intended behaviour $F$ with decay in $[0.02,0.9]$, and plant equal to simulator plus random errors of size $M_x\in\{0,0.005,0.02\}$ and $M_u\in\{0,0.02\}$. We used three rates $\lambda$ (25\%, 60\% and 90\% of the way from the slowest decay to 1), $\ell\in\{1,2,4,8\}$, and histories $h_0$, $h_0+2$, $h_0+8$. That gives 7,824 certified tests, assessed with the same exact worst case.
 
-\textbf{Evidence.} No test exceeds the limit. This limit is much tighter than Theorem 1's: after the first step the median ratio is 0.39 against 0.20, and the largest is 0.986.
+\textbf{Evidence.} No test exceeds the limit. This limit is much tighter than Theorem 1's: after the first step the median ratio is 0.39 against 0.21, and the largest is 0.986.
 \begin{figure}[h]\centering\includegraphics[width=\linewidth]{thm3.pdf}
 \caption{Theorem 3. Left: green, exact simulator; red, simulator with errors. Right: how close each theorem's limit comes to reality.}
 \end{figure}
@@ -184,8 +184,8 @@ We recomputed every number printed in the note. Thirteen of fourteen checks repr
 \toprule
 Theorem & Test & Tests & Largest ratio\\
 \midrule
-1. Delay-aware & exact worst case & 7,332 & 0.79\\
-2. Any starting history & worst history; mid-chunk starts & 7,332; 1,680 & 0.79; 0.73\\
+1. Delay-aware & exact worst case & 8,100 & 0.80\\
+2. Any starting history & worst history; mid-chunk starts & 8,100; 1,680 & 0.80; 0.73\\
 3. Model-matched & exact worst case & 7,824 & 0.986\\
 4. Nonlinear & 40 random trials each & 238 & 0.91\\
 5. Imperfect reconstruction & real sensor-noise errors & 24 & 0.004\\

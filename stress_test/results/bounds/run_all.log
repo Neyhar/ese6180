@@ -1,0 +1,16 @@
+  main_bounds system 0: 54 settings, 6s
+  main_bounds system 10: 594 settings, 15s
+  main_bounds system 20: 1134 settings, 33s
+  main_bounds system 30: 1674 settings, 56s
+  main_bounds system 40: 2214 settings, 79s
+  main_bounds system 50: 2754 settings, 96s
+  main_bounds system 60: 3294 settings, 133s
+  main_bounds system 70: 3834 settings, 162s
+  main_bounds system 80: 4374 settings, 186s
+  main_bounds system 90: 4914 settings, 213s
+  main_bounds system 100: 5454 settings, 272s
+  main_bounds system 110: 5994 settings, 291s
+  main_bounds system 120: 6534 settings, 323s
+  main_bounds system 130: 7074 settings, 343s
+  main_bounds system 140: 7614 settings, 361s
+tests 8100
