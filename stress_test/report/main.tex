@@ -1,0 +1,32 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex}
+\ifPDFTeX\usepackage{times}\else\usepackage{fontspec}\setmainfont{Times New Roman}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Project Report}
+\jmlrworkshop{ESE 6180 Project Report}
+\title[Stress-Testing Stale-State Roll-Forward]{Stress-Testing Stale-State Roll-Forward:\\ Do the Certificates Hold, and When Is a Chunk Necessary?}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\graphicspath{{figures/}}
+\hypersetup{pdftitle={Stress-Testing Stale-State Roll-Forward}}
+
+\begin{document}
+\maketitle
+\sloppy
+\input{abstract}
+\input{summary}
+\input{methods}
+\input{results_bounds}
+\input{results_gap}
+\input{results_hard}
+\input{earlier}
+\input{conclusion}
+\bibliography{references}
+\appendix
+\input{appendix}
+\end{document}

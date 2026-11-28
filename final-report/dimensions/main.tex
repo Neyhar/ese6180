@@ -1,0 +1,120 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex}
+\ifPDFTeX\usepackage{times}\else\usepackage{fontspec}\setmainfont{Times New Roman}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Final Report}
+\jmlrworkshop{ESE 6180 Final Report}
+\title[Learning History-Dependent Control]{Learning to Replan Across Five State Dimensions}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\graphicspath{{figures/}}
+\hypersetup{pdftitle={Learning to Replan Across Five State Dimensions}}
+\newcommand{\spr}{\operatorname{spr}}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study whether a learner can track a full-state expert while replanning after every action, even when its sensor hides part of the plant. We cross linear and sine dynamics with two sensors at dimensions 2, 4, 8, 16, and 32. In 14,600 deployment settings following the Pitfalls training protocol, recovery-trained policies with the expanding sensor track better with one-action execution than with 16-action execution at history \(h=n\) in all ten plant--dimension combinations. At large dimension, the scalar learner often tracks about as well as applying zero action, even with enough readings for exact reconstruction. To test the delay-aware theorem directly, we also train a policy inside its reconstruction and simulator architecture. All 20 certified pulse runs satisfy the pointwise bound. The closest measured error is 90.1\% of the bound.
+\end{abstract}
+
+\section{What should a learner do after the plant is pushed?}
+A controller gets a new reading after every action. If it knows what that reading means, it can correct its next action. When the sensor hides the affected coordinate, a reading may contain little evidence about the push. A long action chunk gives the plant time to evolve before the next planning call. A longer history gives a controller more measurements from which to infer the state. We ask when the learner can make use of that history and when committing to a chunk helps \citep{zhang2025}.
+
+The project theorem focuses on a particular way to use history. Recover a state in the past, predict forward in a contracting simulator, and execute a prefix of the resulting plan \citep{srfnotes}. The theorem predicts when disturbances decay under this architecture. We test it with a fitted policy in that architecture and use a broader imitation-learning experiment to measure how much a learner can do directly from its observation and action history.
+
+\section{Plants and what the learner can see}
+The state is \(x_t\in\mathbb R^n\), and the scalar command \(u_t\) enters the last coordinate. With \(a=\sqrt{0.1}\), the plant in scaled coordinates is
+\begin{align}
+ x_{i,t+1} &= \tfrac12 x_{i,t}+a x_{i+1,t}, \qquad i<n,\\
+ x_{n,t+1} &= \tfrac12 x_{n,t}+a\phi(x_{1,t})+u_t .
+\end{align}
+We use \(\phi(s)=s\) for the linear plant and \(\phi(s)=\sin(\sqrt{10}s)/\sqrt{10}\) for the sine plant. At \(n=2\) this gives the rescaled course example and its linearization \citep{ese618}. Both plants use both sensors:
+\begin{align}
+ y_t^{\mathrm{wide}}&=(x_{1,t},\ldots,x_{n-1,t})^\top,\\
+ y_t^{\mathrm{scalar}}&=x_{1,t}.
+\end{align}
+At four states a change in \(x_4\) reaches \(x_3\) after one update and reaches \(x_1\) after three. The expanding sensor can recover the older hidden coordinate from two readings of \(x_3\), using \((x_{3,t+1}-0.5x_{3,t})/a\). For the scalar sensor, four readings of \(x_1\) give three values of \(x_2\), then two values of \(x_3\), then one value of \(x_4\). In general, \(n\) readings and \(n-1\) rounds recover the full state at the oldest reading.
+
+This gives two different questions for the learner. Is the information present in principle? Is the signal strong enough to learn from? A perturbation in the final scalar reading alone changes the reconstructed last coordinate by \(a^{-(n-1)}\) times that perturbation. For \(n=32\) the multiplier is about \(3.16\times10^{15}\). The scalar signal can be weak even when exact reconstruction is possible. The direct learner below uses regularized regression on the histories. It can emit a command at short histories, even if those histories leave the state ambiguous.
+
+\section{How we generate data and train}
+We follow the active Pitfalls protocol for training seeds, trajectories, contexts, prediction horizon, execution lengths, and evaluation. Each of five seeds generates 128 trajectories of 100 actions. Initially \(x_1\) is uniform on \([-1,1]\) and other coordinates are zero. The expert observes the full state and applies \(u^\star=-0.2x_n\).
+\begin{itemize}
+\item In clean collection, the plant receives the expert command.
+\item In recovery collection, the plant receives the expert command plus a Gaussian probe of standard deviation 0.05. We use one probe because this plant has one actuator.
+\end{itemize}
+Both collections store the actual applied commands. The label for a window is a fresh 16-action expert continuation from the true state at the window endpoint, with the probe switched off. This lets the learner see how the expert would respond at states reached through exploration without asking it to imitate the exploration noise.
+
+The learner fits a linear map from the last \(h\) observations and the previous \(h-1\) applied commands to the 16 labeled actions, with ridge penalty \(10^{-6}\). The training windows share the same time indices across histories. Histories span 1 through \(n+1\) plus common points 2, 4, 8, and 16. At test time we execute the first \(\ell\) predictions for \(\ell=1,2,4,8,16\) and then make a new plan. All five choices use the same fitted predictor.
+
+\paragraph{What we measure.}
+The expert fills the history buffer for 32 steps. We then perturb the state once and evaluate 200 learner actions without further noise. Forty held-out amplitudes are each tested with no jump, a jump in \(x_n\), and a distributed jump in \(x_2,\ldots,x_n\). Jump magnitudes are between 0.0005 and 0.0015. The physical test cases are shared across sensors. The plots and main table focus on the \(x_n\) jumps, which are immediately hidden from both sensors. We average squared full-state distance from the expert over time, cases, and seeds. The zero-action baseline is important because the cyclic plant contracts under zero input. A small tracking error alone can therefore coexist with a policy that learned little about the expert's correction.
+
+\section{What the learner achieved}
+\begin{table}[!htbp]
+\centering
+\caption{Linear plant, recovery training, and history \(h=n\). Entries are mean squared tracking errors in units of \(10^{-10}\). The two execution columns under each sensor reuse the same fit. Lower values mean closer tracking of the expert.}
+\begin{tabular}{rccccc}
+\toprule
+ & & \multicolumn{2}{c}{Expanding sensor} & \multicolumn{2}{c}{Scalar sensor}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+States & Zero action & Replan each action & Execute 16 & Replan each action & Execute 16\\
+\midrule
+2  &10.023&2.951&10.021&2.951&10.021\\
+4  &6.056&4.632&6.077&5.444&6.077\\
+8  &5.765&4.877&5.784&5.793&5.796\\
+16 &5.770&4.884&5.783&5.780&5.780\\
+32 &5.783&4.884&5.783&5.783&5.783\\
+\bottomrule
+\end{tabular}
+\label{tab:learner}
+\end{table}
+Across 14,600 deployment settings, the useful comparison is how a fit performs relative to zero action and what happens when we change only its execution length. At \(h=n\), recovery-trained expanding-sensor policies beat zero action and track better with one-action execution than with 16-action execution in all ten plant--dimension combinations. At four states, executing all 16 predictions gives the disturbance fewer opportunities to change later plans, but it also gives the learner fewer opportunities to correct its early predictions. The tracking measurement favors taking one action and checking again.
+
+The scalar learner has the same result at two states because the two sensors coincide there. At four states it benefits from recovery training and frequent replanning, although its improvement over zero action is smaller. At 32 states the scalar learner's tracking error is essentially the zero-action error at either execution length. It has 32 readings in this comparison, enough for noiseless inversion, yet the fitted map makes little use of the signal from \(x_n\).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.88\linewidth]{learner_history.pdf}
+\caption{One-action learned control as history grows. Each point averages five seeds on the same single-coordinate departures. The panels show the two plant variants at four and 32 states.}
+\label{fig:learner-history}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.88\linewidth]{learner_execution.pdf}
+\caption{Execution-length comparison at \(h=n\). Each curve holds the fit fixed and changes how many actions are used before replanning.}
+\label{fig:learner-execution}
+\end{figure}
+
+Longer history is an available source of information, and the fit determines whether the learner uses it. For example, with 32 states and the expanding sensor, recovery-trained one-action tracking error is \(2.89\times10^{-10}\) at history two and \(4.88\times10^{-10}\) at history 32 in the linear plant. Two readings already capture the local transition needed to infer the last coordinate. Adding more features to the regression can worsen performance in this experiment. The theorem describes the effect of lengthening a particular contracting forecast, so it gives no monotonicity claim for repeatedly refitting the direct learner as history changes.
+
+\section{A direct theorem check with a fitted controller}
+To test the theorem on a trained policy, we constrain the learner to its stale-state architecture. Using recovery data from seed 1118, we fit a scalar coefficient \(g\) by ridge regression of the expert's first action on the last state coordinate. Training uses this coordinate as privileged information. Deployment uses sensor readings only. At each planning call we reconstruct the oldest state and roll it forward in the known plant model under the fitted feedback \(g x_n\). The model is known and the gain is fitted. As expected for this supervised problem, the fitted gain is approximately \(-0.2\).
+
+Write \(F_\phi(x)\) for the plant at zero input. The fitted simulator evolves as \(F_\phi(x)+e_n g x_n\). Its Jacobian consists of diagonal entries \(0.5\) and \(0.5+g\), plus a weighted cyclic shift with norm at most \(a\). The fitted gains have \(0\le0.5+g\le0.5\), so both the simulator and the plant at fixed input have contraction bound \(\rho=0.5+a\). The policy Lipschitz constant is \(L=|g|\). This checks the constants for the fitted controller.
+
+For one-action execution, the theorem's delay gain at \(\alpha=1/2\) simplifies to
+\[
+ q=\sqrt{\rho},\qquad
+ \Lambda(h,1)=\frac{Lq^h}{\rho(1-q)} .
+\]
+A history of \(h\) readings starts the forecast \(h-1\) steps in the past. Increasing that forecast length reduces the gain at which a disturbance can enter future commands. When \(\Lambda<1\), a pulse of magnitude \(\delta\) at the first action gives the bound
+\[
+ \|x_t-x'_t\|_2
+ \le \bar C\,|\delta|q^{t-1},\qquad
+ \bar C=1+\frac{\Lambda}{1-\Lambda},\quad t\ge1 .
+\]
+The longer forecast and the scalar sensor's reconstruction requirement play different roles. For the fitted expanding-sensor controller we use \(h=16\). For the scalar sensor we use \(h=\max(16,n)\) so the oldest state can be reconstructed.
+
+We ran a paired 200-step pulse test of size 0.02 from equilibrium for both sensors, both plants, and all five dimensions, using 60-digit arithmetic. All 20 pairs satisfy the bound. At \(h=16\), the gain is about 0.500 and the initial bound is about twice the pulse. At \(h=32\), the gain drops to about 0.0985 and the initial bound is 1.109 times the pulse. The largest observed error-to-bound ratio is 0.9015, reached immediately after the pulse. This gives a quantitative example of the margin improving when the fitted controller begins its forecast farther back.
+
+The earlier hand-set stress test used a deliberately mismatched simulator and a reinforcing gain of 2.4. There the two-state one-action controller can amplify a pulse with eight readings, becomes stable at eleven, and passes the chosen fixed-rate certificate at 34. That stress test illustrates what an inconclusive certificate can look like. The fitted test uses the gain learned from demonstrations and checks the theorem with its own constants.
+
+\section{Conclusion}
+The strongest learning result is a controlled comparison of the same fit at different execution lengths. With an informative sensor and recovery data, replanning after each action improves expert tracking across the five dimensions. With the scalar sensor at large dimension, more readings are mathematically necessary and still leave a difficult regression problem. The theorem gives a guarantee once reconstruction and contraction are established. The 20 fitted-controller pulse runs directly check that guarantee. The larger imitation sweep shows how sensor quality and data coverage affect whether frequent replanning is useful to a learner.
+
+\bibliography{references}
+\end{document}

@@ -1,0 +1,35 @@
+\section{Do the certificates hold?}\label{sec:bounds}
+
+\subsection{Audit of the note's own numbers}
+We recomputed every number printed in the note and checked its structural claims on random parameter grids (\texttt{audit.csv}). Thirteen of the fourteen checks reproduce exactly. They include the closed forms for $\Gamma_\alpha$ and $\bar\Sigma_\alpha$, agreeing with brute-force sums to $2\times10^{-13}$, and $h_1=95$ for $(\rho,C,L)=(0.9,1.5,3)$. The $\ell_{\min}(h)$ table (131, 128, 123, 58, 35, 11, 3, 1) and the $\lambda^*(h)$ table (0.998, 0.972, 0.949, 0.933, 0.918, 0.906) reproduce, as does the sawtooth at $h=60$, where $\ell=58$ is certified and $\ell=60,\dots,67$ are not. On 400 random parameter sets, $\Lambda_\alpha$, $\bar\Sigma_\alpha$ and $\bar C$ never increase with $h$, and $\Lambda_\alpha$ strictly decreases in $\alpha$. The sufficient-$h$ formula in the ``no chunking needed'' corollary certified every $\ell\le29$ tested.
+
+\paragraph{One discrepancy (off by one).} The illustration paragraph says that certifying some exponential rate with $\ell=1$ ``needs only $h>41$''. In fact $\Lambda_1(41,1)=75\cdot0.9^{41}=0.998<1$, so a rate is already certified at $h=41$. The remark on the best certified rate (``no exponential rate is certified for $h\le40$'') is correct. This is a typo-level issue, and no result depends on it.
+
+\subsection{Exact worst case of the delay-aware theorem}
+We drew 150 random linear loops with 1--4 states, some non-normal, some with simulator mismatch, and some with a non-identity input matrix. For each $\alpha\in\{0.25,0.5,0.75\}$ and $\ell\in\{1,2,3,5,8,13\}$, we took the first certified context and three larger ones, up to $h=160$. That gives \textbf{7,332 certified settings}. For each one we computed the exact worst response to an impulse at every phase of the chunk and in every direction, over 300 actions. We also bounded the worst initial window from above (sum of block norms) and from below (alternating ascent).
+
+\begin{itemize}
+\item \textbf{No violation.} The largest ratio of worst-case response to bound was $0.99984$. It occurs at the \emph{first step} after the impulse, where the response is $\norm{Be}$ and the bound is $\bar C\ge C$. The bound is nearly attained there whenever $\Lambda$ is small, as Figure~\ref{fig:bounds} (left) shows along its upper edge.
+\item \textbf{After the first step} the largest ratio was 0.791, the 99th percentile 0.71 and the median 0.20. The window bound behaves the same way: the upper estimate was at most 0.791, and the ascent lower bound matched it to four digits.
+\item \textbf{Start in the middle of a chunk} (a gap the note leaves open). We took $\zeta$ over the $h+k_0$ states that the pending chunk actually reads. Across 1,680 settings from 120 loops, the upper estimate never exceeded 0.731. The bound appears to extend as the note conjectures, provided $\zeta$ includes the older stale state.
+\end{itemize}
+
+\subsection{Model-matched and nonlinear theorems}
+For the model-matched theorem we used 233 random loops and 7,824 certified settings. Of these, 4,728 had a state-channel mismatch $M_x>0$ and 3,936 an input-channel mismatch $M_u>0$. The largest ratio was $1-2\times10^{-8}$, again at the first step. After the first step the largest was \textbf{0.986}, with median 0.39 and 99th percentile 0.95. So $\Lambda''$ is a much tighter bound than $\Lambda_\alpha$, and it still held everywhere. For the nonlinear theorem, all three maps carried $\tanh$ remainders with Lipschitz scale up to 0.02. We ran 238 certified settings with 40 random trials each, using random windows, impulses and persistent perturbations on both trajectories. The largest error-to-bound ratio was 0.907. It falls almost linearly with $\Lambda_{\mathrm{loc}}$ (Figure~\ref{fig:bounds}, right). That pattern is consistent with $\bar C_{\mathrm{loc}}=\max\{C_A,C_B+C_AM_u\}/(1-\Lambda_{\mathrm{loc}})$, whose $1/(1-\Lambda)$ factor dominates as $\Lambda\to1$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{bound_ratios.pdf}
+\caption{\textbf{No certified setting exceeded its bound.} Left: exact worst-case response divided by the bound against the certificate value, one point per certified $(h,\ell)$ and rate. Middle: the same ratio excluding the first step after the impulse. The model-matched bound is far tighter. Right: the nonlinear theorem under random adversarial trials. The dashed line at one is the limit.}
+\label{fig:bounds}
+\end{figure}
+
+\subsection{How conservative is the certificate?}
+For 200 random loops with 1--3 states, 133 of them with a sign-alternating expert loop $F=-fI$, we found the context from which one-action SRF is \emph{exactly} stable, from the spectral radius of the lifted loop. We compared it with the context from which each certificate passes (Figure~\ref{fig:conservatism}). In 113 loops, one action is genuinely unstable at some short context. No certificate ever passed at a context where the exact loop was unstable. The median context needed was 3 for exact stability, 25 for $\Lambda_{1/2}$, 9.5 for $\Lambda_1$ (some rate) and 12 for $\Lambda''$. The worst factor was 163. The model-matched certificate beat $\Lambda_{1/2}$ in 170 of 200 loops. In all 190 loops certified at context 60, the best certified rate $\lambda^*$ was slower than the exact rate. This confirms the note's own warning: the certificate is sufficient, not necessary, and its threshold says little about where a chunk stops being needed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.95\linewidth]{conservatism.pdf}
+\caption{\textbf{Certificates are safe and conservative.} Left: the context from which one-action SRF is certified against the context from which it is exactly stable. Every point lies on or above the diagonal. Points at exact context 1 are loops that are stable at every context. Right: best certified rate against exact rate at context 60.}
+\label{fig:conservatism}
+\end{figure}

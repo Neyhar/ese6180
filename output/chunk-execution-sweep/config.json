@@ -1,0 +1,31 @@
+{
+  "seeds": [
+    618,
+    619,
+    620,
+    621,
+    622
+  ],
+  "horizons": [
+    1,
+    2,
+    4,
+    8,
+    16
+  ],
+  "executions": [
+    1,
+    2,
+    4,
+    8,
+    16
+  ],
+  "context": 2,
+  "warmup": 7,
+  "evaluation_steps": 200,
+  "mu": 0.125,
+  "evaluation_noise": 0.01,
+  "loss": "mean_t ||x_learner(t)-x_expert(t)||_2^2; paired process disturbances",
+  "sample_seed": 618,
+  "training_windows": "same starts across all horizons"
+}

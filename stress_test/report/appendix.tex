@@ -1,0 +1,28 @@
+\section{Files and reproduction}\label{app:files}
+All paths are relative to the repository root. Every number in this report is read from these CSV files.
+\begin{center}\footnotesize
+\begin{tabular}{p{6.0cm}p{8.0cm}}
+\toprule
+Path & Contents\\
+\midrule
+\texttt{theory-notes/}\newline\texttt{stale-state-roll-forward.tex} & The theorem note under test (compiled PDF beside it).\\
+\texttt{stress\_test/certificates.py} & $\Lambda_\alpha$, $\bar\Sigma_\alpha$, $\bar C$, $\lambda^*$, $h_1$, $\ell_{\min}$, $\Lambda''$, $\Lambda_{\mathrm{loc}}$, transient constants.\\
+\texttt{stress\_test/linear\_loops.py} & Exact SRF loop: lifted spectral radius, worst-case impulse norms, window maps.\\
+\texttt{stress\_test/bounds.py} & Audit, exact worst-case checks, nonlinear search, conservatism, hard-example checks.\\
+\texttt{stress\_test/chunk\_gap.py} & Deadbeat and sign-alternating experts, $s\in\{0.59,0.62,1\}$, both learners, probe and noiseless training.\\
+\texttt{stress\_test/results/}\newline\texttt{bounds/*.csv} & \texttt{audit}, \texttt{main\_bounds}, \texttt{nonaligned}, \texttt{model\_bounds}, \texttt{nonlinear}, \texttt{conservatism}, \texttt{hard\_example\_worst\_case}, \texttt{trajectory\_corollary}, \texttt{reconstruction\_noise}.\\
+\texttt{stress\_test/results/}\newline\texttt{chunk\_gap/*.csv} & \texttt{metrics} (every learner, seed and setting), \texttt{oracle\_rates}, \texttt{gap\_summary}.\\
+\texttt{final simulations/},\newline\texttt{pitfalls/}, \texttt{observability2/} & Earlier studies (Section~\ref{sec:earlier}).\\
+\texttt{tests/test\_stress\_certificates.py} & Unit checks of the formulas and loop routines.\\
+\bottomrule
+\end{tabular}
+\end{center}
+From the repository root:
+{\footnotesize
+\begin{verbatim}
+OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python3 -B stress_test/bounds.py
+OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python3 -B stress_test/chunk_gap.py
+python3 -B stress_test/figures.py
+python3 -B -m unittest discover -s tests
+\end{verbatim}
+}

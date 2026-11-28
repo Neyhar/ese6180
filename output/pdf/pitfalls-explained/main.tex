@@ -1,0 +1,270 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\usepackage{fancyhdr}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+
+\pagestyle{fancy}\fancyhf{}\lhead{ESE 618: understanding the challenging pair}\rfoot{\thepage}
+\setlength{\headheight}{14pt}
+\newcommand{\R}{\mathbb R}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\takeaway}[1]{\begin{quote}\textbf{Interpretation.} #1\end{quote}}
+\begin{document}
+\begin{center}
+{\LARGE\bfseries What are we learning from the\\[4pt] pitfalls simulation?}\\[10pt]
+{\large A guide to the problem, implementation, and evidence}\\[5pt]
+ESE 618 project working report --- November 4, 2026
+\end{center}
+
+\section{The question we are trying to answer}
+Imagine watching an expert control a system and fitting a policy to imitate its actions. A small training error tells us that the policy imitates the expert \emph{on the situations in the demonstrations}. It does not tell us what happens after the learner makes a small mistake and visits a different situation. Its next action might correct the mistake, or make it larger.
+
+Our project asks whether giving the learner more observation/action history makes frequent replanning reliable. We vary two separate quantities:
+\begin{itemize}
+\item \textbf{Context $r$:} how many observations the policy uses, together with the $r-1$ intervening actions.
+\item \textbf{Execution length $\ell$:} how many predicted actions are committed before the policy receives feedback and replans.
+\end{itemize}
+A longer context means more past information. A longer execution length means less frequent use of new information. These are different interventions; neither is automatically beneficial.
+
+\textbf{What would evidence for our proposed relationship look like?} At a fixed tracking-error tolerance, a short context might need execution length 16 to work, whereas a longer context might work with length 4 or 1. We would then have evidence that additional context permits more frequent feedback in that setting.
+
+\textbf{What the current results actually say.} At the illustrative tolerance 0.05, that decreasing relationship is absent. Many settings do not qualify at all. With full-state observations and persistent training excitation, every context already qualifies with execution length 1. This is useful evidence: it separates the role of training coverage from the mere availability of history.
+
+\section{Three questions that must not be confused}
+\begin{enumerate}
+\item \textbf{Representation:} Does the policy class contain a good controller?
+\item \textbf{Identification and fitting:} Do the demonstrations and fitting objective select a good controller?
+\item \textbf{Deployment:} Is the fitted controller stable, and does it track the expert under disturbances?
+\end{enumerate}
+Our analytic memory controller answers the first question positively for this example. Narrow-data behavior cloning can still fail the second and third questions. The experiment is therefore informative even when many plotted settings fail.
+
+\textbf{Scope.} We use the two-dimensional linear challenging pair from Definition 4.1 of the paper (printed p.~15), then add our history/chunking study. The paper's Appendix J experiments instead use a four-dimensional nonlinear construction and neural policies. This report describes a reproduction of the linear failure mechanism and our extension, not a replication of those published neural experiments.\footnote{Simchowitz, Pfrommer, and Jadbabaie, \emph{The Pitfalls of Imitation Learning when Actions are Continuous}, \href{https://arxiv.org/abs/2503.09722}{arXiv:2503.09722}, version 4; Definition 4.1 and Appendix J.}
+
+\clearpage
+\section{The hard example, worked out explicitly}
+Our implemented dynamics are $x_{t+1}=A_i x_t+u_t$, with $x_t,u_t\in\R^2$. The current default is $\mu=1/8$, so $c=3\mu/2=0.1875$:
+\[
+ A_1=\begin{bmatrix}1.125&0.1875\\-0.1875&0.75\end{bmatrix},\qquad
+ A_2=\begin{bmatrix}-0.96875&0.1875\\0&0.75\end{bmatrix},
+\]
+\[
+ K_1=\begin{bmatrix}-1.125&-0.1875\\0.1875&0\end{bmatrix},\qquad
+ K_2=\begin{bmatrix}0.96875&-0.1875\\0&0\end{bmatrix}.
+\]
+The expert on plant $i$ uses $u_t=K_i x_t$. Both matched closed loops satisfy
+\[
+ A_i+K_i=\begin{bmatrix}0&0\\0&0.75\end{bmatrix}.
+\]
+Thus the expert removes the first coordinate in one step and shrinks the second. Both uncontrolled plants are also stable, despite the $1.125$ entry in $A_1$: stability depends on the eigenvalues of the full matrix, including its coupling.
+
+\textbf{Why the demonstrations are ambiguous.} Narrow demonstrations start at $x=(0,s)$. Both experts take the same action, $(-0.1875s,0)^\top$, and produce the same next state, $(0,0.75s)^\top$. Every demonstration stays on the line $x_1=0$. These data cannot distinguish how the experts respond to a nonzero first coordinate.
+
+Now fix the true plant to be $A_1$. The wrong controller $K_2$ still fits every narrow demonstration, but
+\[
+ A_1+K_2=\begin{bmatrix}2.09375&0\\-0.1875&0.75\end{bmatrix},
+ \qquad x_{1,t}=2.09375^t x_{1,0}.
+\]
+The minimum-norm exact-fit Markov gain has zero first column, giving growth factor $1.125$ in $x_1$. The exact-fit minimax gain balances the two candidate plants but has worst radius $1+3\mu/8=1.046875>1$. These statements follow directly from the implemented matrices.
+
+\begin{figure}[h!]
+\centering\includegraphics[width=\linewidth]{figures/hard_example.png}
+\caption{Same plant, different exact-fit controllers. Left: all stay at $x_1=0$ and overlap at the plotting floor $10^{-16}$. Right: an initial $x_1=10^{-3}$ exposes incompatible off-demonstration responses. There is no continuing noise in this figure.}
+\end{figure}
+\takeaway{The left panel is not an empty experiment: exact agreement is the point. The right panel shows why demonstration fit alone cannot certify deployment stability. The wrong controller is not bad everywhere; it is bad on the true plant away from the demonstrated line.}
+
+\clearpage
+\section{What we implemented}
+At a replanning boundary $b$, the learner receives
+\[
+ z_b^{(r)}=(y_{b-r+1},\ldots,y_b,u_{b-r+1},\ldots,u_{b-1})
+\]
+with the entries stacked into a vector. A linear policy predicts $H=16$ future actions, $\widehat a_b=Wz_b^{(r)}$. It executes the first $\ell$ actions unchanged, records new observations along the way, and replans at $b+\ell$.
+
+The observations are either $y_t=x_t$ (full) or $y_t=x_{2,t}$ (partial). In the full case, history is not needed to see the current state; it changes the possible feedback dynamics and the regression problem. In the partial case, history may also help estimate the missing state coordinate.
+
+For each context, we fit $W$ by ridge regression with penalty coefficient $10^{-6}$ on overlapping expert windows. We hold the prediction horizon fixed and evaluate the same fitted $W$ at different execution lengths. No stability penalty is used in this main sweep.
+
+\begin{center}\small
+\begin{tabular}{p{.18\linewidth}p{.73\linewidth}}
+\toprule
+Training regime & What the learner sees during demonstrations\\\midrule
+Narrow & Noiseless expert trajectories starting on $x_1=0$. The missing response is never exercised.\\
+Initial & Initial $x_1\sim\mathcal N(0,0.3^2)$; subsequent expert dynamics are noiseless. The expert removes $x_1$ after one step, but the early state and action remain in some history windows.\\
+Persistent & Process noise with standard deviation 0.05 in both coordinates at every demonstration step; labels are the expert actions at the visited states. This repeatedly exercises corrective behavior.\\\bottomrule
+\end{tabular}\end{center}
+
+Each fit uses 32 trajectories of length 60 at the default horizon. Initial $x_2$ is uniform on $[-1,1]$. There are five training seeds, $r\in\{1,2,3,4,6,8\}$, and $\ell\in\{1,2,4,8,16\}$. Two observation choices and three data regimes yield
+\[
+ 5\times6\times5\times2\times3=900
+\]
+learner evaluations. There are also 15 baseline evaluations: expert, zero control, and analytic memory controller for each seed.
+
+\textbf{Deployment protocol.} The true plant is $A_1$. Every evaluation starts at $(0,1)$ and receives a common seven-step noiseless expert warm-up. The learner then controls for 200 steps under iid process noise of standard deviation 0.01. For each seed, all compared settings receive the same evaluation noise. A separate expert rollout receives that same noise. The warm-up is a controlled evaluation convention, not a proposed autonomous initialization method.
+
+\textbf{Why training coverage matters.} Narrow histories occupy a very restricted feature subspace. Adding more correlated lagged features does not create evidence about arbitrary deployment histories. Initial excitation broadens the training support but still leaves substantial ambiguity. Persistent excitation changes the distribution more substantially; it should not be described as the same information-restricted experiment.
+
+\textbf{Implementation checks.} The code tests the challenging-pair identities, lifted chunk maps against explicit committed-action updates, exact noiseless expert chunks, covariance calculations, and tolerance selection including failed seeds. The last full suite passed 21 tests. Passing software tests verifies these checks; it does not imply that every learned controller succeeds.
+
+\clearpage
+\section{What the metrics mean}
+Let $x_t^L$ and $x_t^E$ denote learner and expert states under the matched disturbance sequence. Over the $T=200$ post-warm-up states, tracking RMS is
+\[
+ E_{\rm track}=\sqrt{\frac1T\sum_{t=1}^T\norm{x_t^L-x_t^E}_2^2}.
+\]
+For a two-dimensional state, each squared norm adds the squared errors in both coordinates. If the distance were 0.03 at every step, tracking RMS would be 0.03. Large excursions receive extra weight through squaring. The value is in state units: \textbf{0.05 does not mean five percent}. It is neither maximum error nor action error.
+
+The on-rollout action discrepancy is $\delta_t=u_t^L-K_1x_t^L$. Its RMS asks whether the learner takes the expert's action \emph{at the learner's own state}. Under common disturbances, the tracking difference obeys
+\[
+ e_{t+1}=(A_1+K_1)e_t+\delta_t,\qquad e_t=x_t^L-x_t^E.
+\]
+This links action mistakes along deployment to trajectory error. Low training loss does not directly bound $\delta_t$ after leaving the demonstration distribution.
+
+\textbf{Stability is a separate measurement.} For a fixed fitted policy, context, and execution length, we construct the exact linear map $M_{r,\ell}$ from one chunk boundary to the next, including state and action history. Its spectral radius is
+\[
+ q=\rho(M_{r,\ell}),\qquad q_{\rm step}=q^{1/\ell}.
+\]
+A radius below one gives asymptotic decay of the unforced lifted system; above one gives an unstable mode. A value close to one can mean a very long transient. Use $q_{\rm step}$ to compare different execution lengths. Finite rollout error and asymptotic stability answer different questions.
+
+For stable policies, we also solve a discrete Lyapunov equation and average state variance across chunk phases. This gives stationary \emph{state} RMS under continuing noise. It is not stationary tracking RMS. The finite last-50-step state RMS need not have reached that stationary value.
+
+\section{How to read the heatmaps}
+Figures on the following page show median tracking RMS across the five seeds. Rows change context; columns change execution. Compare across panels to isolate training coverage. An asterisk means at least one fitted controller is unstable. Color limits are capped for display; the numbers and raw metrics are not clipped.
+
+\begin{itemize}
+\item A lower number with an asterisk may mean slower divergence, not reliable control.
+\item A low unstarred number indicates stable, accurate behavior on these evaluations, not a guarantee for all datasets or initial states.
+\item Different colors can hide very small differences or enormous errors outside the displayed scale. Read the annotated values too.
+\end{itemize}
+\takeaway{We need both the continuous errors and the stability classification. Either alone would conceal an important part of the experiment.}
+
+\clearpage
+\section{Evidence from the full and partial observations}
+\begin{figure}[h!]
+\centering\includegraphics[width=\linewidth]{figures/grid_full.png}
+\caption{Full-state observations. Columns within each panel are execution lengths; rows are context lengths. Persistent excitation permits near-exact tracking with one-step execution at all tested contexts.}
+\end{figure}
+\textbf{Full/narrow.} At $\ell=1$, increasing context from 1 to 8 reduces median tracking RMS from about $5.7\times10^7$ to 1.42, but $r=8$ still has per-step radius about 1.019. This is a large finite-horizon improvement without stabilization. Some longer-chunk settings are stable, but none meets the all-seed 0.05 tracking criterion.
+
+\textbf{Full/initial.} Context 1 nearly reproduces the expert (median tracking RMS $5.29\times10^{-9}$ at $\ell=1$). With longer contexts, regression distributes dependence across correlated states and past actions. A good memoryless policy remains in the larger class, but the fit does not reliably select it. Extra features can change off-demonstration behavior even when demonstration fit is excellent.
+
+\textbf{Full/persistent.} At $\ell=1$, median tracking error is around $3$--$4\times10^{-9}$ for every context. Persistent coverage lets the fit recover the current expert response. Longer execution produces error because committed actions cannot respond to new disturbances. Future training labels also contain noisy expert corrections, so later chunk predictions are not exact realized future actions.
+
+\clearpage
+\subsection*{Why partial history is a different estimation problem}
+\begin{figure}[h!]
+\centering\includegraphics[width=\linewidth]{figures/grid_partial.png}
+\caption{Partial observations, $y=x_2$. Narrow full/partial results coincide because the additional full-state $x_1$ features are zero on narrow demonstrations. Persistent excitation does not make these fitted partial-observation policies stable.}
+\end{figure}
+\textbf{Partial/persistent is especially informative.} Every one of its 30 context/execution cells has at least one unstable seed. It is not merely failing an overly small error threshold. The present direct regression procedure does not turn richer partial histories into reliable feedback. This is not a proof that partial-observation control or all history policies must fail.
+
+The reason to expect history to help is visible directly in the second-coordinate equation on plant 1:
+\[
+ x_{2,t}=-c x_{1,t-1}+0.75x_{2,t-1}+u_{2,t-1}+w_{2,t-1}.
+\]
+With no process noise, two observations and the known applied action recover
+\[
+ x_{1,t-1}=\frac{0.75y_{t-1}+u_{2,t-1}-y_t}{c}.
+\]
+The plant dynamics can then propagate this estimate to the present. This is a statement about what information a noiseless history contains, not what a regression fit will learn.
+
+With process noise, that same calculation includes an unknown $w_{2,t-1}/c$ term. Here $1/c\approx5.33$, so even modest observation-equation disturbances affect the reconstruction. Propagating to $x_{1,t}$ also encounters fresh first-coordinate noise. Exact deterministic reconstruction is therefore not available under the noisy deployment protocol. The currently observed $x_2$ does not directly reveal the fresh $x_1$ disturbance.
+
+This does not explain every instability by itself. A well-designed estimator and feedback controller may still stabilize the system and obtain useful performance. What the experiment establishes is narrower: direct linear regression on these noisy partial histories does not reliably yield such a controller. An estimator-based baseline would help separate unavoidable estimation error from avoidable fitting and stability problems.
+
+\takeaway{More history, richer data, and a reliable estimator/controller are distinct ingredients. The partial-observation panel shows that adding the first two did not automatically supply the third.}
+
+
+\clearpage
+\section{Why there are so many crosses}
+For a context and data/observation setting, define the empirical accepted set
+\[
+ \mathcal A_r(\tau)=\{\ell:\ \rho(M_{r,\ell,s})<1\ \text{and}\ E_{r,\ell,s}\le\tau
+ \ \text{for every evaluated seed }s\}.
+\]
+We plot $\ell_{\min}(r;\tau)=\min\mathcal A_r(\tau)$, with ``None'' when this set is empty. The threshold is $\tau=0.05$. This is a minimum over \emph{tested} execution lengths, not over all possible controllers or horizons.
+
+\begin{figure}[h!]
+\centering\includegraphics[width=.94\linewidth]{figures/shortest_execution.png}
+\caption{Each blue point is the shortest qualifying execution. A red cross means that all five tested lengths were rejected for that context. It does not mean an experiment was skipped. The ``None'' row is categorical, not a numeric horizon.}
+\end{figure}
+
+The table below expands the rejection reasons. Each row has 30 cells (six contexts times five executions), each aggregating five seeds. Instability takes priority: the accuracy-only column contains cells that are stable for every seed but exceed the error tolerance for at least one seed.
+\begin{center}
+\begin{tabular}{llrrr}\toprule
+Observation & Data & Unstable seed & Stable, inaccurate & Pass\\\midrule
+Full & Narrow &27&3&0\\
+Full & Initial &22&4&4\\
+Full & Persistent &0&6&24\\
+Partial & Narrow &27&3&0\\
+Partial & Initial &27&3&0\\
+Partial & Persistent &30&0&0\\\bottomrule
+\end{tabular}
+\end{center}
+\takeaway{The all-cross narrow panels do not mean chunking has no effect: three settings stabilize every seed, but remain inaccurate. Conversely, the full/persistent line at one means frequent feedback already works without history. Neither pattern demonstrates a decreasing required horizon as context grows at this tolerance.}
+
+\clearpage
+\section{A controller that helps interpret the failures}
+We constructed a full-state, one-step-memory controller analytically:
+\[
+ u_{1,t}=-0.1875x_{2,t}-0.078125x_{1,t}
+          -0.27398681640625x_{1,t-1},\qquad u_{2,t}=0.
+\]
+On the demonstrated line, both first-coordinate terms vanish, so this matches the expert. For either candidate plant, write $a_1=1.125$ or $a_2=-0.96875$. Its first-coordinate recurrence is
+\[
+ x_{1,t+1}=(a_i-0.078125)x_{1,t}-0.27398681640625x_{1,t-1}.
+\]
+The characteristic roots are $+0.5234375$ (twice) on plant 1 and $-0.5234375$ (twice) on plant 2. The second-coordinate mode is 0.75, giving full closed-loop radius 0.75 on both plants. This is a direct representability witness; it uses model knowledge and was not learned from narrow demonstrations.
+
+\begin{center}\small
+\begin{tabular}{lrrr}\toprule
+Baseline on $A_1$ & Radius & Median tracking RMS & Stationary state RMS\\\midrule
+Full-state expert &0.7500&0&0.01813\\
+Zero control &0.9375&0.13452&0.12858\\
+Analytic memory &0.7500&0.01864&0.02560\\\bottomrule
+\end{tabular}\end{center}
+These are matched baseline evaluations under the same noise protocol. The positive expert state RMS is not an imitation error: the expert itself is disturbed. Its tracking error relative to itself is zero. The memory controller is stable and reasonably close to the expert, but its off-subspace behavior is different, hence nonzero tracking error.
+
+\section{What we can conclude, and what remains open}
+\textbf{Supported by these results.} Narrow demonstration fit does not identify safe corrective behavior. History changes the learned closed-loop dynamics, but does not by itself fix training coverage. Persistent excitation makes full-state one-step BC highly accurate across the tested contexts. A short-memory exact-fit controller can stabilize both plants, showing that failure of plain BC is not simply absence of a stabilizer from the class.
+
+\textbf{Not established.} We have not proved that more context always permits shorter execution, that partial history is inherently insufficient, or that the best tolerance is 0.05. The five seeds and one paired disturbance rollout per seed provide descriptive evidence, not a population guarantee. The tolerance analysis of existing results is exploratory. Other tolerances, datasets, initialization procedures, and plants may change the accepted set.
+
+\textbf{The useful next scientific experiment.} In the partial-observation setting, compare direct history regression with a model-informed state-estimation baseline under the same disturbances. In the noiseless setting, verify the two-observation reconstruction; in the noisy setting, measure its estimation error explicitly. This separates an information limitation from a poor fitting or feedback choice. Then investigate whether a stability constraint or better data collection helps the learned policy approach that baseline. Choose a tracking tolerance before a fresh-seed confirmation run.
+
+\takeaway{The experiment has not demonstrated our hoped-for context/execution tradeoff. It has explained why that tradeoff is conditional: available information, training coverage, and the way a controller is selected must be analyzed separately. That is a substantive project result, not an absence of results.}
+
+\clearpage
+\section*{Reproducibility and reading the outputs}
+This report uses the saved default run: $\mu=0.125$, evaluation noise 0.01, 200 deployment steps, prediction horizon 16, and seeds 618--622. Earlier exploratory runs used $\mu=0.2$; their stability numbers should not be mixed with this report. The data and configuration used here are included in the accompanying source bundle.
+
+From the repository root, run:
+\begin{verbatim}
+python3 pitfalls/pitfalls.py --tracking-tolerance 0.05
+python3 pitfalls/analysis.py
+python3 -m unittest discover -s tests -v
+\end{verbatim}
+To analyze a saved sweep without retraining:
+\begin{verbatim}
+python3 pitfalls/tolerance.py \
+  --input pitfalls/results/aligned/framework_sweep.csv \
+  --tracking-tolerance 0.05
+\end{verbatim}
+
+\begin{center}\small
+\begin{tabular}{p{.40\linewidth}p{.52\linewidth}}\toprule
+Output & What to inspect\\\midrule
+\texttt{hard\_example.png} & Identical on-support behavior versus divergence after a small initial departure.\\
+\texttt{grid\_full.png}, \texttt{grid\_partial.png} & Continuous error magnitude and instability markers across the complete grid.\\
+\texttt{framework\_sweep.csv} & Per-seed training, deployment, stability, and stationary-state metrics.\\
+\texttt{baselines.csv} & Expert, zero-control, and analytic-memory reference performance.\\
+\texttt{tolerance\_candidates.csv} & Which candidate settings fail stability or accuracy.\\
+\texttt{shortest\_execution.csv} & Minimum accepted execution for each context, or no accepted setting.\\\bottomrule
+\end{tabular}\end{center}
+
+\textbf{How to interrogate a result.} First identify the observation and training regime. Next compare a fixed execution column across contexts, looking at both error and stability. Then compare a fixed context across execution lengths. Finally compare against the baselines. Do not use a single heatmap color, a low training loss, or a finite rollout alone as a claim of successful imitation.
+
+\textbf{Code map.} \texttt{pitfalls.py} supplies the challenging-pair matrices and launches the experiment; \texttt{aligned.py} defines the main evaluation, lifted stability maps, and analytic baseline; \texttt{tolerance.py} selects accepted execution lengths; the shared \texttt{model.py} builds history features, fits policies, and executes committed chunks. The older \texttt{train.py} and \texttt{controllers.py} are additional studies, not the source of the main heatmap results in this report.
+
+\textbf{Document build.} Compile \texttt{main.tex} twice with pdfLaTeX from this folder. The \texttt{figures/} and \texttt{data/} directories make the report self-contained. The equations and interpretation are written for the implemented linear example; this report is not a proof of the paper's full lower-bound theorem.
+\end{document}
