@@ -1,0 +1,563 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\SRF}{\mathrm{SRF}}
+\newcommand{\Jtraj}{J_{\mathrm{traj}}}
+\newcommand{\Jdemo}{J_{\mathrm{demo}}}
+
+\emergencystretch=3em
+\title{Stale-state roll-forward: context as a built-in open-loop horizon}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Idea}
+With $h$ observations the learner can reconstruct the state $x_{t-h+1}$, which is $h-1$ steps old. If it feeds that \emph{stale} state through a simulator whose closed loop is contracting, the action it plays depends on the (possibly erroneous) past only through a factor $\rho^{h-1+k}$. The $h-1$ steps of staleness therefore act like an open-loop segment that comes for free with the context, instead of having to be bought by executing a chunk. This is exactly the mechanism behind action chunking in Zhang et al.\ (2025), where the roll-forward starts from the current state ($h=1$). The statement below makes the dependence on $h$ explicit and makes no requirement $\ell\ge h-1$.
+
+\section{Setting and policy class}
+Notation follows the midterm report: $x^+=f(x,u)$, $y=\psi(x)$, chunk starts $t_j=j\ell$, and the context is
+\[
+z_t=(y_t,\dots,y_{t-h+1},\,u_{t-1},\dots,u_{t-h+1}).
+\]
+
+\begin{assumption}[open-loop stable plant]\label{as:plant}
+$f$ is $(C,\rho)$-EISS in open loop: for any two trajectories with inputs $u,u'$ and any $0\le s\le t$,
+\[
+\norm{x_t-x_t'}\le C\rho^{t-s}\norm{x_s-x_s'}+C\sum_{i=s}^{t-1}\rho^{t-1-i}\norm{u_i-u_i'},
+\]
+and $\psi$ is $L_\psi$-Lipschitz.
+\end{assumption}
+
+\begin{assumption}[$h$-step reconstruction]\label{as:recon}
+There is a map $\Psi$ with $\Psi(z_t)=x_{t-h+1}$ for every trajectory and every $t\ge h-1$. (For an observable linear system with observability index $\le h$, $\Psi$ is linear; in the Simchowitz et al.\ example, $h=n$.)
+\end{assumption}
+
+\begin{assumption}[base policy and simulator]\label{as:sim}
+$\hat\pi:\R^n\to\R^m$ is $L$-Lipschitz, and the simulated loop $\tilde x^+=\hat f(\tilde x,\hat\pi(\tilde x))$ is $(C,\rho)$-contracting: $\norm{\tilde x_i-\tilde x_i'}\le C\rho^i\norm{\tilde x_0-\tilde x_0'}$. (This is the ``$(\hat\pi,\hat f)$ is EISS'' condition of Zhang et al.)
+\end{assumption}
+
+\begin{definition}[stale-state roll-forward policy]
+At the start $t_j$ of each chunk, set $\tau_j:=t_j-h+1$ and $\tilde x_0:=\Psi(z_{t_j})$ (an estimate of $x_{\tau_j}$). Simulate $\tilde x_{i+1}=\hat f(\tilde x_i,\hat\pi(\tilde x_i))$ and play
+\[
+u_{t_j+k}=\SRF_k(z_{t_j}):=\hat\pi(\tilde x_{h-1+k}),\qquad k=0,\dots,\ell-1 .
+\]
+For $h=1$ this is Zhang et al.'s $\mathrm{chunked}(\hat\pi,\hat f,\ell)$.
+\end{definition}
+
+\begin{lemma}[stale-state contraction]\label{lem:contract}
+Under Assumptions~\ref{as:recon}--\ref{as:sim}, for two contexts $z,z'$ with reconstructed states $x,x'$,
+\[
+\norm{\SRF_k(z)-\SRF_k(z')}\le CL\,\rho^{\,h-1+k}\norm{x-x'} .
+\]
+\end{lemma}
+\begin{proof}
+Contraction of the simulated loop over $h-1+k$ steps, then $L$-Lipschitzness of $\hat\pi$.
+\end{proof}
+
+\begin{remark}
+If $\Psi$ is $L_\Psi$-Lipschitz in the $\|\cdot\|_Z$ norm, Lemma~\ref{lem:contract} says $\SRF\in\Pi_\ell(D,\rho)$ of the report with $D=CLL_\Psi\rho^{h-1}$. Proposition~1 as stated cannot exploit this: it tracks the error in the \emph{context} norm, whose oldest entries have only contracted by $\rho^{\ell-h+1}$ at the next chunk start, which is the source of $C_h=2hC\rho^{-(h-1)}$ and of $\ell\ge h-1$. Below we track the sequence of \emph{stale states} $x_{\tau_j}$ instead, which is Markov in the plant and has no such loss.
+\end{remark}
+
+\section{Main result}
+Fix $\alpha\in(0,1)$ and set $\lambda:=\rho^{1-\alpha}$, $q:=\rho^{\alpha}$ (so $\rho=\lambda q$).
+
+\begin{definition}[delay kernel]
+For $j\ge1$ let $N_{h,\ell}(j):=\min\{\ell,\max\{0,\,j\ell-h+1\}\}$ (the number of steps of chunk $m-j$ that have already been played before the stale state $x_{\tau_m}$, and hence can have influenced it). Define
+\[
+\Gamma_\alpha(h,\ell):=\sum_{j\ge1}N_{h,\ell}(j)\,q^{j\ell},\qquad
+\Lambda_\alpha(h,\ell):=\frac{C^2L}{\rho}\,\Gamma_\alpha(h,\ell).
+\]
+With $p=\lfloor (h-1)/\ell\rfloor$, $r=h-1-p\ell$, there is a closed form
+\[
+\Gamma_\alpha(h,\ell)=(\ell-r)\,q^{(p+1)\ell}+\frac{\ell\, q^{(p+2)\ell}}{1-q^{\ell}} .
+\]
+Define also the transient constant
+\[
+\bar\Sigma_\alpha(h,\ell):=q^{h-1}\max_{0\le r'<\ell}\; q^{r'}\Big(r'+\frac{\ell q^\ell}{1-q^\ell}\Big),\qquad
+\bar C:=C\Big(1+\frac{C^2L\,\bar\Sigma_\alpha}{\rho\,(1-\Lambda_\alpha)}\Big).
+\]
+\end{definition}
+
+\begin{theorem}[delay-aware stability of stale-state roll-forward]\label{thm:main}
+Let Assumptions~\ref{as:plant}--\ref{as:sim} hold and suppose $\Lambda_\alpha(h,\ell)<1$. Let $(x_t)$ be a trajectory of the plant under $u_s=\SRF_{s\bmod\ell}(z_{\lfloor s/\ell\rfloor\ell})+v_s$ and $(x'_t)$ one under $u'_s=\SRF_{s\bmod\ell}(z'_{\lfloor s/\ell\rfloor\ell})$ (no perturbation). With $\zeta:=\max_{-(h-1)\le s\le0}\norm{x_s-x'_s}$, for all $t\ge1$
+\[
+\norm{x_t-x_t'}\;\le\;\bar C\,\lambda^{t}\,\zeta\;+\;\bar C\sum_{i<t}\lambda^{t-1-i}\norm{v_i}.
+\]
+\end{theorem}
+
+\begin{corollary}[trajectory error]\label{cor:traj}
+Let the expert $u^*$ and a learner $\SRF$ share their first $h$ steps ($\zeta=0$), and set $v_t:=u^*_t-\SRF_{t\bmod\ell}(z^*_{\lfloor t/\ell\rfloor\ell})$, so that the expert is the $\SRF$ loop perturbed by $v$. Then, with $\Jdemo=\sum_t\norm{v_t}$ and $\Jtraj=\sum_{t\le T}\norm{\hat y_t-y^*_t}$,
+\[
+\Jtraj\;\le\;\frac{L_\psi\,\bar C}{1-\lambda}\;\Jdemo .
+\]
+\end{corollary}
+
+\subsection*{Proof of Theorem~\ref{thm:main}}
+Write $e_t=\norm{x_t-x_t'}$, $m'=\lfloor s/\ell\rfloor$, $D_s:=h-1+(s\bmod\ell)$, so that $s-D_s=\tau_{m'}$ is the time of the stale state used at time $s$.
+
+\emph{Step 0 (recursion).} Assumption~\ref{as:plant} from $s=0$, the triangle inequality on $u_s-u'_s$, and Lemma~\ref{lem:contract} give, for $t\ge1$,
+\begin{equation}\label{eq:R}
+e_t\le C\rho^te_0+C^2L\sum_{s<t}\rho^{\,t-1-s+D_s}\,e_{\tau_{\lfloor s/\ell\rfloor}}+C\sum_{s<t}\rho^{\,t-1-s}\norm{v_s}.
+\end{equation}
+The right side is linear with nonnegative coefficients, so by induction $e_t\le\bar e_t$, where $\bar e$ solves \eqref{eq:R} with equality (and $\bar e_s=\zeta$ on the initial window). Moreover $\bar e_t$ is a nonnegative combination of the two basic responses (a) $\zeta=1,v=0$, and (b) $\zeta=0$, $v=$ unit impulse at time $i\ge0$. It suffices to bound those.
+
+\emph{Step 1 (grid times).} Let $a_m:=\bar e_{\tau_m}$, $\tau_m=m\ell-h+1$. For $t=\tau_m$ and $s=m'\ell+k$ we have $t-1-s+D_s=(m-m')\ell-1$, independent of $k$, and the number of admissible $k$ is $N_{h,\ell}(m-m')$. Hence
+\[
+a_m\le(\text{free/impulse term})+\sum_{j\ge1}K_j\,a_{m-j},\qquad K_j:=C^2L\,N_{h,\ell}(j)\,\rho^{j\ell-1}.
+\]
+Because $\tau_m-\tau_{m-j}=j\ell$, multiplying by the weight $\lambda^{-\tau_m}$ (case (a)) or $\lambda^{-(\tau_m-1-i)}$ (case (b)) turns $K_j$ into $K_j\lambda^{-j\ell}=\frac{C^2L}{\rho}N_{h,\ell}(j)\,q^{j\ell}$, whose sum over $j$ is exactly $\Lambda_\alpha<1$. Using $\rho/\lambda=q\le1$ to bound the driving term by $C\zeta$ (a) or $C$ (b), and taking the supremum over $m\le M$,
+\[
+\text{(a)}\;\; a_m\le\frac{C}{1-\Lambda_\alpha}\lambda^{\tau_m},\qquad
+\text{(b)}\;\; a_m\le\frac{C}{1-\Lambda_\alpha}\lambda^{\tau_m-1-i}\;\;(\tau_m>i),\;\; a_m=0\;(\tau_m\le i).
+\]
+(For (a), grid times with $\tau_m\le0$ lie in the initial window, where $a_m\le\zeta\le \tfrac{C}{1-\Lambda_\alpha}\lambda^{\tau_m}$.)
+
+\emph{Step 2 (all times).} Insert the grid bounds into \eqref{eq:R} at an arbitrary $t$. In case (b), with $n=t-1-s+D_s$,
+\[
+\rho^{n}\lambda^{\,s-D_s-1-i}=\lambda^{t-1-i}\lambda^{-1}q^{\,n},
+\qquad \sum_{s<t}q^{\,n}=q^{-1}\sum_{s<t}q^{\,t-s+D_s}\le q^{-1}\bar\Sigma_\alpha ,
+\]
+where the last bound is the supremum over $t$: writing $s=m'\ell+k$ one has $t-s+D_s=(t-m'\ell)+h-1$, and for $t=M\ell+r'$ the sum is $q^{h-1+r'}\big(r'+\ell q^\ell\frac{1-q^{M\ell}}{1-q^\ell}\big)$, which increases in $M$ to the expression defining $\bar\Sigma_\alpha$. Since $\lambda q=\rho$,
+\[
+\bar e_t\le C\rho^{t-1-i}+\frac{C^3L\,\bar\Sigma_\alpha}{\rho(1-\Lambda_\alpha)}\lambda^{t-1-i}\le\bar C\,\lambda^{t-1-i}.
+\]
+Case (a) is identical with $\lambda^{t}$ in place of $\lambda^{t-1-i}$. Superposition gives the theorem. \hfill$\square$
+
+\emph{Proof of Corollary~\ref{cor:traj}.} Apply the theorem with $\zeta=0$, use $\norm{\hat y_t-y^*_t}\le L_\psi e_t$, and $\sum_{t}\sum_{i<t}\lambda^{t-1-i}\norm{v_i}\le\frac1{1-\lambda}\sum_i\norm{v_i}$. \hfill$\square$
+
+\section{Sharpening: the closed loop is E$\delta$ISS (and E$\delta$IOS)}
+
+\paragraph{What was missing.} Theorem~\ref{thm:main} compares a perturbed loop with an unperturbed one, uses a $\max$ over the initial window rather than the report's context norm, and fixes the rate through $\alpha$. None of this is essential. The recursion \eqref{eq:R} only ever sees the \emph{difference} of the two input sequences, so it already covers two perturbed trajectories, and the window error is controlled by $\norm{\delta z_0}_{\mathcal Z}$ once $\Psi$ is Lipschitz.
+
+\paragraph{The closed-loop system.} Fix a chunk-aligned initial time $0$. The closed loop $u_t=\SRF_{t\bmod\ell}(z_{\lfloor t/\ell\rfloor\ell})+v_t$ is $\ell$-periodic with exogenous input $v$. Its initial condition is the context $z_0$, which by Assumption~\ref{as:recon} fixes $x_{-h+1}$ and the $h-1$ window inputs, hence $x_{-h+1},\dots,x_0$. The pending plan inside a chunk is a function of the chunk-start context, so it adds no further state. Write $\norm{z}_{\mathcal Z}=\sum\norm{y}+\sum\norm{u}$ as in the report.
+
+\begin{assumption}[Lipschitz reconstruction]\label{as:lip}
+$\norm{\Psi(z)-\Psi(z')}\le L_\Psi\norm{z-z'}_{\mathcal Z}$ for contexts generated by the plant.
+\end{assumption}
+
+\begin{theorem}[closed-loop E$\delta$ISS]\label{thm:eiss}
+Let Assumptions~\ref{as:plant}--\ref{as:lip} hold and $\Lambda_\alpha(h,\ell)<1$ for some $\alpha\in(0,1)$. Take two closed-loop trajectories with the same chunk-aligned start, arbitrary (plant-consistent) initial contexts $z_0,z_0'$, and arbitrary perturbations $v,v'$. Write $\delta x=x-x'$, $\delta v=v-v'$. Then for all $t\ge0$,
+\[
+\norm{\delta x_t}\;\le\;\bar C\,C(1+L_\Psi)\,\lambda^{t}\,\norm{\delta z_0}_{\mathcal Z}\;+\;\bar C\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i}.
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{Two perturbed trajectories.} Now $u_s-u'_s=\SRF_k(z)-\SRF_k(z')+\delta v_s$. Lemma~\ref{lem:contract} bounds the first term exactly as before, and the triangle inequality gives \eqref{eq:R} with $\norm{v_s}$ replaced by $\norm{\delta v_s}$. Steps~1--2 of the proof of Theorem~\ref{thm:main} never use the form of the perturbation, only the recursion, so the bound holds with $\delta v$ in place of $v$.
+
+\emph{Initial mismatch in the context norm.} Let $s_0=-h+1$. By Assumption~\ref{as:recon} and~\ref{as:lip}, $\norm{\delta x_{s_0}}=\norm{\Psi(z_0)-\Psi(z_0')}\le L_\Psi\norm{\delta z_0}_{\mathcal Z}$. The inputs $u_{-h+1},\dots,u_{-1}$ are entries of $z_0$. For $s_0\le s\le0$, Assumption~\ref{as:plant} gives
+\[
+\norm{\delta x_s}\le C\rho^{s-s_0}\norm{\delta x_{s_0}}+C\sum_{i=s_0}^{s-1}\rho^{s-1-i}\norm{\delta u_i}\le C(L_\Psi+1)\norm{\delta z_0}_{\mathcal Z},
+\]
+so $\zeta\le C(1+L_\Psi)\norm{\delta z_0}_{\mathcal Z}$. Insert into Theorem~\ref{thm:main}. At $t=0$ the bound holds trivially because $\bar C\ge C\ge1$. \qedhere
+\end{proof}
+
+\begin{corollary}[E$\delta$IOS of the report, without $\ell\ge h-1$]\label{cor:eios}
+Under the same hypotheses,
+\[
+\norm{\delta y_t}\le L_\psi\bar C\,C(1+L_\Psi)\,\lambda^{t}\norm{\delta z_0}_{\mathcal Z}+L_\psi\bar C\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i},
+\]
+which is the conclusion of Proposition~1 of the report with $\bar\rho\to\lambda$, $\bar C\to L_\psi \bar C\,C(1+L_\Psi)$ and $\tilde C\to L_\psi\bar C$. The condition ``$\ell\ge h-1$ and $C_h(1+D\ell/\rho)\rho^{\alpha\ell}\le1$'' is replaced by $\Lambda_\alpha(h,\ell)<1$. Corollary~\ref{cor:traj} follows verbatim.
+\end{corollary}
+
+\begin{remark}[relation to the report's E$\delta$IOS hypothesis]
+Assumption~\ref{as:plant} together with Lipschitz $\psi$ and $\Psi$ implies the report's (E$\delta$IOS) with constant $L_\psi C(1+L_\Psi)$: write $\delta x_{t+k}$ from $x_{t-h+1}$, bound $\norm{\delta x_{t-h+1}}\le L_\Psi\norm{\delta z_t}_{\mathcal Z}$, and use $\rho^{t+k-1-i}\le\rho^k$ for the window inputs $u_i$, $i<t$. So on the plant side the hypotheses are not weaker than the report's. On the policy side they are more specific: a model-based rollout rather than a generic $\rho^kg_k$ with $g_k$ Lipschitz.
+\end{remark}
+
+\begin{remark}[the best certified rate]\label{rem:rate}
+The parameter $\alpha$ was only a device to pick the rate $\lambda=\rho^{1-\alpha}$. Since $\Lambda_\alpha$ is strictly decreasing in $\alpha$ and $\Lambda_\alpha\to\infty$ as $\alpha\downarrow0$, the following hold.
+\begin{itemize}
+\item Some exponential rate is certified iff $\Lambda_1(h,\ell)=\frac{C^2L}{\rho}\sum_jN_{h,\ell}(j)\rho^{j\ell}<1$, the plain $\ell_1$ small-gain condition on the kernel $K_j=C^2LN_{h,\ell}(j)\rho^{j\ell-1}$ of Step~1.
+\item The best certified rate is $\lambda^*(h,\ell)=\rho^{1-\alpha^*}$, where $\alpha^*$ is the unique root of $\Lambda_\alpha=1$. It satisfies $\lambda^*>\rho$ always.
+\item For fixed $\ell$, $\lambda^*(h,\ell)\downarrow\rho$ as $h\to\infty$: for any fixed $\alpha>0$, $\Gamma_\alpha\le\ell q^h/(1-q^\ell)\to0$, so $\lambda^*\le\rho^{1-\alpha}$ for $h$ large.
+\end{itemize}
+So context improves both feasibility and the guaranteed rate. For $\rho=0.9$, $C=1.5$, $L=3$, $\ell=1$ the closed form gives $\lambda^*(h)=0.998,\,0.972,\,0.949,\,0.933,\,0.918,\,0.906$ at $h=42,60,95,150,300,1000$. No exponential rate is certified for $h\le40$.
+\end{remark}
+
+\section{A less restrictive certificate: model-matched roll-forward}\label{sec:model}
+
+\paragraph{Where the conservatism comes from.} The kernel $K_j=C^2LN_{h,\ell}(j)\rho^{j\ell-1}$ of Step~1 charges the \emph{full} policy gain $L$ to every action and uses a single rate $\rho$ for both the open-loop plant and the simulated closed loop. Two things are wasted. (i) If the model is right, the plant's response to the rolled-forward actions \emph{is} the simulated trajectory, so most of the contributions of one chunk cancel. (ii) The simulated closed loop is typically much faster than the open-loop plant, but Lemma~\ref{lem:contract} and Assumption~\ref{as:plant} were stated with the same $(C,\rho)$.
+
+\begin{assumption}[linear model, Lipschitz mismatch]\label{as:model}
+The simulator is affine, $\hat f(x,u)=\hat Ax+\hat Bu+\hat c$, the base policy is affine, $\hat\pi(x)=Kx+k_0$, and $\hat A_{\mathrm{cl}}:=\hat A+\hat BK$. The plant is
+\[
+f(x,u)=\hat Ax+\hat Bu+\Delta(x,u),\qquad \norm{\Delta(x,u)-\Delta(x',u')}\le M_x\norm{x-x'}+M_u\norm{u-u'} .
+\]
+Only the \emph{Lipschitz constants} of the mismatch $\Delta=f-\hat f$ matter; any bias (e.g.\ a constant offset) cancels in incremental bounds. There are $C_A,C_F\ge1$, $C_B>0$ and $\rho_A,\rho_F\in(0,1)$ with
+\[
+\norm{\hat A^n}\le C_A\rho_A^n,\quad \norm{\hat A^n\hat B}\le C_B\rho_A^n,\quad \norm{\hat A_{\mathrm{cl}}^n}\le C_F\rho_F^n\quad(n\ge0),\qquad L:=\norm K .
+\]
+\end{assumption}
+Assumption~\ref{as:plant} is \emph{not} used here: stability of the plant enters only through the model and the size of $M_x$. Assumption~\ref{as:recon} (exact reconstruction) is still used.
+
+\begin{lemma}[telescoping]\label{lem:tele}
+Fix $t\ge1$ and a chunk $m'$ with $m'\ell<t$. Let $k_{\max}=\min\{\ell-1,\,t-1-m'\ell\}$, $a=t-m'\ell-k_{\max}-1\ge0$, $b=h+k_{\max}$. Then $a+b=t-\tau_{m'}$ and
+\[
+\Phi_t(m'):=\sum_{k=0}^{k_{\max}}\hat A^{\,t-1-m'\ell-k}\,\hat BK\,\hat A_{\mathrm{cl}}^{\,h-1+k}
+=\hat A^{a}\hat A_{\mathrm{cl}}^{b}-\hat A^{\,t-m'\ell}\hat A_{\mathrm{cl}}^{\,h-1}.
+\]
+\end{lemma}
+\begin{proof}
+$\hat BK=\hat A_{\mathrm{cl}}-\hat A$ gives $\hat BK\hat A_{\mathrm{cl}}^{n}=\hat A_{\mathrm{cl}}^{n+1}-\hat A\hat A_{\mathrm{cl}}^{n}$. With $T_k:=\hat A^{\,t-m'\ell-k}\hat A_{\mathrm{cl}}^{\,h-1+k}$, the $k$-th summand is $T_{k+1}-T_k$, and the sum telescopes to $T_{k_{\max}+1}-T_0$.
+\end{proof}
+
+\begin{theorem}[model-matched stability]\label{thm:model}
+Let Assumptions~\ref{as:recon} and~\ref{as:model} hold. Fix $\lambda\in(\max\{\rho_A,\rho_F\},1)$, $q_A=\rho_A/\lambda$, $q_F=\rho_F/\lambda$, and
+\[
+\Lambda'':=C_AC_F\,q_F^{\,h-1}\Big[q_A+q_F+\frac{q_A^{\ell}+q_F^{\ell}}{1-q_A^{\ell}}\Big]
++\frac{C_AC_FLM_u\,q_F^{\,h-1}}{\lambda(1-q_A)}+\frac{C_AM_x}{\lambda(1-q_A)} .
+\]
+If $\Lambda''<1$, then for two closed-loop trajectories as in Theorem~\ref{thm:eiss}, for all $t\ge1$,
+\[
+\norm{\delta x_t}\le\bar C''\lambda^t\zeta+\bar C''\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i},\qquad
+\bar C'':=\frac{\max\{C_A,\;C_B+C_AM_u\}}{1-\Lambda''},
+\]
+and the conclusions of Theorem~\ref{thm:eiss}, Corollary~\ref{cor:eios} and Corollary~\ref{cor:traj} follow as before.
+\end{theorem}
+
+\begin{proof}
+\emph{Step 1: exact error recursion.} For $s\ge0$ write $m'=\lfloor s/\ell\rfloor$, $k=s\bmod\ell$, $D_s=h-1+k$. Because $F(x)=\hat A_{\mathrm{cl}}x+\text{const}$, we have $F^{D}(x)-F^{D}(x')=\hat A_{\mathrm{cl}}^{D}(x-x')$, so
+\[
+\delta u_s=K\hat A_{\mathrm{cl}}^{D_s}\,\delta x_{\tau_{m'}}+\delta v_s,
+\]
+using exact reconstruction. The plant gives $\delta x_{s+1}=\hat A\delta x_s+\hat B\delta u_s+\delta\Delta_s$ with $\delta\Delta_s:=\Delta(x_s,u_s)-\Delta(x'_s,u'_s)$. Unrolling from $0$ and grouping the $K$-terms by chunk,
+\[
+\delta x_t=\hat A^t\delta x_0+\sum_{s<t}\hat A^{t-1-s}\hat B\,\delta v_s+\sum_{m'\ell<t}\Phi_t(m')\,\delta x_{\tau_{m'}}+\sum_{s<t}\hat A^{t-1-s}\delta\Delta_s .
+\]
+\emph{Step 2: norms.} By Lemma~\ref{lem:tele} and Assumption~\ref{as:model},
+$\norm{\Phi_t(m')}\le C_AC_F\big(\rho_A^{a}\rho_F^{b}+\rho_A^{t-m'\ell}\rho_F^{h-1}\big)$. Also $\norm{\delta\Delta_s}\le M_xe_s+M_u\big(LC_F\rho_F^{D_s}e_{\tau_{m'}}+\norm{\delta v_s}\big)$. With $e_t=\norm{\delta x_t}$,
+\begin{align}
+e_t\le{}&C_A\rho_A^t\zeta+(C_B+C_AM_u)\sum_{s<t}\rho_A^{t-1-s}\norm{\delta v_s}+\sum_{m'\ell<t}\norm{\Phi_t(m')}\,e_{\tau_{m'}}\nonumber\\
+&+C_AC_FLM_u\sum_{s<t}\rho_A^{t-1-s}\rho_F^{D_s}e_{\tau_{\lfloor s/\ell\rfloor}}+C_AM_x\sum_{s<t}\rho_A^{t-1-s}e_s .\tag{R$''$}
+\end{align}
+All coefficients are nonnegative and all errors on the right are at strictly earlier times: $\tau_{m'}\le t-h$ in the third sum, $\tau_{\lfloor s/\ell\rfloor}<s$ in the fourth.
+
+\emph{Step 3: three weighted gains.} Suppose $e_x\le S\lambda^{x}$ for all earlier $x$. Dividing each sum by $\lambda^t$:
+\begin{itemize}
+\item \emph{Fifth sum:} $\sum_{s<t}\rho_A^{t-1-s}\lambda^{s-t}=\lambda^{-1}\sum_{s<t}q_A^{t-1-s}\le\frac1{\lambda(1-q_A)}$.
+\item \emph{Fourth sum:} $\rho_A^{t-1-s}\rho_F^{D_s}\lambda^{s-D_s-t}=\lambda^{-1}q_A^{t-1-s}q_F^{D_s}\le\lambda^{-1}q_F^{h-1}q_A^{t-1-s}$, so the sum is $\le\frac{q_F^{h-1}}{\lambda(1-q_A)}$.
+\item \emph{Third sum:} $\norm{\Phi_t(m')}\lambda^{\tau_{m'}-t}\le C_AC_F\big(q_A^{a}q_F^{b}+q_A^{t-m'\ell}q_F^{h-1}\big)$, since $a+b=t-\tau_{m'}$. Write $t=M\ell+r$, $0\le r<\ell$. The (at most one) partial chunk $m'=M$, $r\ge1$, has $a=0$, $b=h+r-1$ and contributes $\le q_F^{h-1}(q_F+q_A)$. The complete chunks $m'=M-j$, $j\ge1$, have $a=(j-1)\ell+r$, $b=h+\ell-1$ and contribute at most $q_F^{h+\ell-1}/(1-q_A^\ell)+q_F^{h-1}q_A^\ell/(1-q_A^\ell)$.
+\end{itemize}
+Adding the three, multiplied by $C_AC_F$, $C_AC_FLM_u$ and $C_AM_x$ respectively, gives exactly $\Lambda''$.
+
+\emph{Step 4: induction.} Take $\zeta=1$, $\delta v=0$ and $S=C_A/(1-\Lambda'')$. For $t\le0$, $e_t\le1\le S\lambda^t$. For $t\ge1$, the free term is $C_A\rho_A^t\le C_A\lambda^t$, so by Step 3,
+$e_t\le\lambda^t\,[\,C_A+S\Lambda''\,]=S\lambda^t$. For a unit impulse in $\delta v$ at time $i$ and $\zeta=0$, use $e_x\le S\lambda^{x-1-i}$ ($x>i$) with $S=(C_B+C_AM_u)/(1-\Lambda'')$; the forcing term is $(C_B+C_AM_u)\rho_A^{t-1-i}\le(C_B+C_AM_u)\lambda^{t-1-i}$ and the gains are unchanged. Linearity of the equality recursion (as in Step~0) gives the stated superposition bound. \qedhere
+\end{proof}
+
+\begin{remark}[reading $\Lambda''$]
+The first term is the \emph{model-matched} loop: no factor $L$, no factor $\ell$ from counting actions, and the delay is paid at the \emph{closed-loop} rate $q_F^{h-1}$, not at the plant's open-loop rate. The second term is the mismatch in the input channel, scaled by $L$ but also by $q_F^{h-1}$. The third is the mismatch in the state channel: it does not depend on $h$ or $\ell$, so it is a floor, $C_AM_x<\lambda(1-q_A)$, that no amount of context removes. It is a Gronwall-type bound, which raises the incremental rate from $\rho_A$ to about $\rho_A+C_AM_x$.
+\end{remark}
+
+\begin{remark}[how much is gained, and what is not]
+Take random stable $3\times3$ linear systems with an exact model ($M_x=M_u=0$) and $\lambda\to1$. The table gives the smallest $h$ certified for $\ell=1$ (the smallest $h$ from which the certificate holds for all larger $h$). In every system the true loop is stable at all $h\ge1$, because $h=\ell=1$ is just the state-feedback loop $\hat A_{\mathrm{cl}}$.
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+system & $\rho_A$ & $\rho_F$ & Thm~\ref{thm:main} & Lemma~\ref{lem:tele}, one rate & Thm~\ref{thm:model}\\
+\midrule
+0 & 0.89 & 0.08 & 54 & 53 & 3\\
+1 & 0.89 & 0.82 & 54 & 41 & 21\\
+2 & 0.95 & 0.07 & 93 & 86 & 3\\
+3 & 0.93 & 0.40 & 81 & 68 & 6\\
+4 & 0.96 & 0.21 & 94 & 116 & 4\\
+5 & 0.93 & 0.41 & 70 & 76 & 7\\
+\bottomrule
+\end{tabular}
+\end{center}
+Telescoping alone with a single rate is not uniformly better: its constant $2C^2$ is larger than $C^2L/\rho$ when $L\lesssim2$ (systems 4 and 5). The large gain comes from separating $\rho_F$ from $\rho_A$. The mismatch bound was checked on simulated closed loops with a nonlinear Lipschitz $\Delta$ (342{,}360 comparisons, no violation, largest error/bound ratio $0.98$).
+\end{remark}
+
+\begin{remark}[limitations]
+\begin{itemize}
+\item \emph{Structure.} The cancellation in Lemma~\ref{lem:tele} is exact only for an affine model and an affine policy. For a nonlinear simulator it holds to first order only; Section~\ref{sec:nonlin} handles this with a linear design plus Lipschitz remainders.
+\item \emph{Large $\ell$, small $h$.} Step~3 closes the induction at every time $t$, including just after a chunk starts. As a result $\Lambda''$ does not tend to $0$ as $\ell\to\infty$ at fixed $h$ (the partial-chunk term $q_F^{h-1}(q_A+q_F)$ remains). For chunking-only regimes Theorem~\ref{thm:main}, which closes the induction only at the grid times, is the better tool. A grid-time version of Theorem~\ref{thm:model} for $M_x=0$ should recover the $\ell$-dependence, but I have not done it.
+\item \emph{Still conservative.} The certificate is $\ell_1$ (absolute-value) small-gain. In the table the true thresholds are 1 against certified 2--21. Closing that gap needs a test that sees phase cancellation, e.g.\ the characteristic polynomial of the delay loop (exact for linear systems) or an $H_\infty$ small-gain.
+\item \emph{Constants.} $C_A,C_B,C_F$ were computed numerically as suprema over $600$ steps with a $0.02$ margin added to each spectral radius.
+\end{itemize}
+\end{remark}
+
+\section{Nonlinear extension}\label{sec:nonlin}
+
+\paragraph{What carries over and what does not.} The cancellation behind Theorem~\ref{thm:model} is first-order: it needs the response of the model to be linear. For a general nonlinear plant I see no way to keep it without second-order information. What does extend is the following. Keep a \emph{linear design} $(\hat A,\hat B,K)$ and let the plant, the simulator and the policy be nonlinear, but only through remainders that are Lipschitz, with small constants, on a region. The remainders are then charged to mismatch terms, while the linear part still telescopes. For smooth data, the remainder constants are $O(R)$ on a ball of radius $R$ around the linearization point, so this is a local result around an operating point; for globally Lipschitz remainders (e.g.\ bounded-slope saturations) it is global. For arbitrary E$\delta$ISS nonlinear systems, Theorems~\ref{thm:main}--\ref{thm:eiss} remain the available certificate.
+
+\begin{assumption}[nonlinear data, linear design]\label{as:nonlin}
+Fix matrices $\hat A,\hat B,K$, put $\hat A_{\mathrm{cl}}=\hat A+\hat BK$, and fix a region $\mathcal S=\mathcal S_x\times\mathcal S_u$.
+\begin{enumerate}
+\item[(a)] \emph{Plant.} $f(x,u)=\hat Ax+\hat Bu+\Delta(x,u)$ with $\norm{\Delta(x,u)-\Delta(x',u')}\le M_x\norm{x-x'}+M_u\norm{u-u'}$ for $(x,u),(x',u')\in\mathcal S$. This includes a first-order mismatch between the plant's linearization and $(\hat A,\hat B)$.
+\item[(b)] \emph{Rollout and policy.} $\hat\pi(x)=Kx+\nu(x)$ with $\nu$ $M_\pi$-Lipschitz on $\mathcal S_x$, and the simulated loop is $F(x)=\hat f(x,\hat\pi(x))=\hat A_{\mathrm{cl}}x+N(x)$ with $N$ $M_F$-Lipschitz on $\mathcal S_x$ and $F(\mathcal S_x)\subseteq\mathcal S_x$. (Constant offsets are allowed; only Lipschitz constants enter.)
+\item[(c)] \emph{Linear parts.} $\norm{\hat A^n}\le C_A\rho_A^n$, $\norm{\hat A^n\hat B}\le C_B\rho_A^n$, $\norm{\hat A_{\mathrm{cl}}^n}\le C_F\rho_F^n$, with $C_A,C_F\ge1$ and $\tilde\rho_F:=\rho_F+C_FM_F<1$.
+\item[(d)] \emph{Trajectories.} The trajectories compared satisfy $(x_s,u_s)\in\mathcal S$ for all $s\ge-h+1$ (window included).
+\end{enumerate}
+Assumption~\ref{as:recon} (exact reconstruction) is used as before.
+\end{assumption}
+
+\begin{lemma}[nonlinear rollout]\label{lem:nlroll}
+Under Assumption~\ref{as:nonlin}(b),(c), for $a,b\in\mathcal S_x$ and $D\ge0$:
+\begin{enumerate}
+\item[(i)] $\norm{F^D(a)-F^D(b)}\le C_F\tilde\rho_F^{\,D}\norm{a-b}$;
+\item[(ii)] $\norm{F^D(a)-F^D(b)-\hat A_{\mathrm{cl}}^D(a-b)}\le C_F\big(\tilde\rho_F^{\,D}-\rho_F^{\,D}\big)\norm{a-b}$;
+\item[(iii)] $\hat\pi(F^Da)-\hat\pi(F^Db)=K\hat A_{\mathrm{cl}}^D(a-b)+r_D$ with $\norm{r_D}\le\eta(D)\norm{a-b}$, where $\eta(D):=C_F\big[L(\tilde\rho_F^{\,D}-\rho_F^{\,D})+M_\pi\tilde\rho_F^{\,D}\big]$, and $\norm{\hat\pi(F^Da)-\hat\pi(F^Db)}\le(L+M_\pi)C_F\tilde\rho_F^{\,D}\norm{a-b}$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Since $F=\hat A_{\mathrm{cl}}\cdot+N$, unrolling gives
+$F^D(a)-F^D(b)=\hat A_{\mathrm{cl}}^D(a-b)+\sum_{i<D}\hat A_{\mathrm{cl}}^{D-1-i}\,[N(F^ia)-N(F^ib)]$, and $F^i a,F^ib\in\mathcal S_x$ by invariance.
+(i) By strong induction, using $\tilde\rho_F-\rho_F=C_FM_F$ and $\sum_{i<D}\rho_F^{D-1-i}\tilde\rho_F^{\,i}=(\tilde\rho_F^{\,D}-\rho_F^{\,D})/(\tilde\rho_F-\rho_F)$:
+\[
+\norm{F^Da-F^Db}\le C_F\norm{a-b}\Big[\rho_F^D+C_FM_F\sum_{i<D}\rho_F^{D-1-i}\tilde\rho_F^{\,i}\Big]=C_F\tilde\rho_F^{\,D}\norm{a-b}.
+\]
+(If $M_F=0$ there is nothing to prove.)
+(ii) The sum in the unrolled identity is bounded by $\sum_{i<D}C_F\rho_F^{D-1-i}M_F\,C_F\tilde\rho_F^{\,i}\norm{a-b}=C_F(\tilde\rho_F^{\,D}-\rho_F^{\,D})\norm{a-b}$.
+(iii) Write $\hat\pi(F^Da)-\hat\pi(F^Db)=K(F^Da-F^Db)+\nu(F^Da)-\nu(F^Db)$, add and subtract $K\hat A_{\mathrm{cl}}^D(a-b)$, and use (i),(ii).
+\end{proof}
+
+\begin{theorem}[nonlinear model-matched stability]\label{thm:nl}
+Let Assumptions~\ref{as:recon} and~\ref{as:nonlin} hold. Fix $\lambda\in(\max\{\rho_A,\tilde\rho_F\},1)$ and put $q_A=\rho_A/\lambda$, $q_F=\rho_F/\lambda$, $\tilde q=\tilde\rho_F/\lambda$, $\Theta_h:=\sup_{D\ge h-1}(\tilde q^{D}-q_F^{D})$, and
+\[
+\Lambda_{\mathrm{loc}}:=C_AC_Fq_F^{h-1}\Big[q_A+q_F+\frac{q_A^\ell+q_F^\ell}{1-q_A^\ell}\Big]
++\frac{C_BC_F\big(L\,\Theta_h+M_\pi\tilde q^{\,h-1}\big)+C_AC_FM_u(L+M_\pi)\tilde q^{\,h-1}+C_AM_x}{\lambda(1-q_A)} .
+\]
+If $\Lambda_{\mathrm{loc}}<1$, then for any two closed-loop trajectories as in Theorem~\ref{thm:eiss} that satisfy Assumption~\ref{as:nonlin}(d), for all $t\ge1$,
+\[
+\norm{\delta x_t}\le\bar C_{\mathrm{loc}}\lambda^t\zeta+\bar C_{\mathrm{loc}}\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i},\qquad \bar C_{\mathrm{loc}}=\frac{\max\{C_A,\,C_B+C_AM_u\}}{1-\Lambda_{\mathrm{loc}}},
+\]
+and Theorem~\ref{thm:eiss}, Corollary~\ref{cor:eios} and Corollary~\ref{cor:traj} follow as before. Moreover $\Theta_h\le\min\{\tilde q^{\,h-1},\ \tfrac{C_FM_F}{\lambda}\sup_{D\ge h-1}D\tilde q^{D-1}\}$, so $\Theta_h\to0$ as $M_F\to0$.
+\end{theorem}
+
+\begin{proof}
+\emph{Step 1: error recursion.} Put $m'=\lfloor s/\ell\rfloor$, $D_s=h-1+(s\bmod\ell)$. By exact reconstruction and Lemma~\ref{lem:nlroll}(iii) with $a=x_{\tau_{m'}}$, $b=x'_{\tau_{m'}}$,
+\[
+\delta u_s=K\hat A_{\mathrm{cl}}^{D_s}\delta x_{\tau_{m'}}+r_s+\delta v_s,\qquad \norm{r_s}\le\eta(D_s)\,e_{\tau_{m'}},\qquad \norm{\delta u_s}\le(L+M_\pi)C_F\tilde\rho_F^{D_s}e_{\tau_{m'}}+\norm{\delta v_s}.
+\]
+The plant gives $\delta x_{s+1}=\hat A\delta x_s+\hat B\delta u_s+\delta\Delta_s$ with $\norm{\delta\Delta_s}\le M_xe_s+M_u\norm{\delta u_s}$. Unroll from $0$, and telescope the $K\hat A_{\mathrm{cl}}^{D_s}$-part by Lemma~\ref{lem:tele}; this is exact because $\hat A,\hat B,K$ are the fixed matrices of the design:
+\[
+\delta x_t=\hat A^t\delta x_0+\sum_{s<t}\hat A^{t-1-s}\hat B\,\delta v_s+\sum_{m'\ell<t}\Phi_t(m')\,\delta x_{\tau_{m'}}+\sum_{s<t}\hat A^{t-1-s}\big(\hat Br_s+\delta\Delta_s\big).
+\]
+\emph{Step 2: norms.}
+\begin{align}
+e_t\le{}&C_A\rho_A^t\zeta+(C_B+C_AM_u)\sum_{s<t}\rho_A^{t-1-s}\norm{\delta v_s}+\sum_{m'\ell<t}\norm{\Phi_t(m')}e_{\tau_{m'}}\nonumber\\
+&+C_B\sum_{s<t}\rho_A^{t-1-s}\eta(D_s)e_{\tau_{\lfloor s/\ell\rfloor}}+C_AC_FM_u(L+M_\pi)\sum_{s<t}\rho_A^{t-1-s}\tilde\rho_F^{D_s}e_{\tau_{\lfloor s/\ell\rfloor}}+C_AM_x\sum_{s<t}\rho_A^{t-1-s}e_s .\tag{R$'''$}
+\end{align}
+\emph{Step 3: weighted gains and induction.} The third and sixth sums, and the forcing terms, are treated exactly as in Theorem~\ref{thm:model}. For the fourth sum, $\eta(D)\lambda^{-D}=C_F[L(\tilde q^D-q_F^D)+M_\pi\tilde q^D]\le C_F[L\Theta_h+M_\pi\tilde q^{h-1}]$ for $D\ge h-1$, and $\sum_{s<t}\rho_A^{t-1-s}\lambda^{s-D_s-t}\le\lambda^{-1}\sum_sq_A^{t-1-s}\le1/(\lambda(1-q_A))$. For the fifth sum, $\rho_A^{t-1-s}\tilde\rho_F^{D_s}\lambda^{s-D_s-t}\le\lambda^{-1}q_A^{t-1-s}\tilde q^{h-1}$. The five gains add up to $\Lambda_{\mathrm{loc}}$. The induction of Step~4 of Theorem~\ref{thm:model} then goes through verbatim: $e_t\le\lambda^t[C_A+S\Lambda_{\mathrm{loc}}]=S\lambda^t$ with $S=C_A/(1-\Lambda_{\mathrm{loc}})$, and likewise for an impulse in $\delta v$. The bound on $\Theta_h$ follows from $\tilde q^D-q_F^D\le D(\tilde q-q_F)\tilde q^{D-1}$ and $\tilde q-q_F=C_FM_F/\lambda$. \qedhere
+\end{proof}
+
+\begin{remark}[how it relates to the earlier results]
+For $M_F=M_\pi=0$, $\Theta_h=0$, $\tilde\rho_F=\rho_F$ and $\Lambda_{\mathrm{loc}}=\Lambda''$ of Theorem~\ref{thm:model}. The new terms are the price of nonlinearity in the rollout and policy: they are $O(M_F)$ through $\Theta_h$, plus an $M_\pi$ term, and all decay like $\tilde q^{\,h-1}$ in $h$. Only the plant-side term $C_AM_x/(\lambda(1-q_A))$ is a floor independent of $h$ and $\ell$.
+\end{remark}
+
+\begin{remark}[local scaling for smooth data]
+Suppose $f,\hat f,\hat\pi$ are $C^1$ with $\ell_J$-Lipschitz Jacobians, linearized at $(\bar x,\bar u)$, and that $\mathcal S_x,\mathcal S_u$ are balls of radius $R$ about it. By the mean value theorem the Lipschitz constants of the remainders $\Delta-\Delta(\bar x,\bar u)$, $N$, $\nu$ are at most $\ell_JR$ (plus, for $\Delta$, the norm of the difference between the Jacobians of $f$ and of $(\hat A,\hat B)$ at the operating point). Hence $\Lambda_{\mathrm{loc}}=\Lambda''_{\mathrm{lin}}+O(R)$ and the linear certificate persists on a neighborhood of radius $\propto(1-\Lambda''_{\mathrm{lin}})/\ell_J$. I have not written the bootstrap that shows trajectories started near the operating point remain in $\mathcal S$ (apply the theorem against the equilibrium trajectory, if there is one); here that is hypothesis (d).
+\end{remark}
+
+\begin{remark}[numerical check]
+I tested Theorem~\ref{thm:nl} with all three maps nonlinear: a plant with a perturbed linear part plus $\tanh$ terms in $x$ and in $u$, a model with a $\tanh$ term, and a policy $K x+\varepsilon\tanh(Gx)$ (all globally Lipschitz remainders, so $\mathcal S$ is the whole space). Over 1{,}560 admissible configurations and 421{,}200 trajectory comparisons (random windows, random perturbations on both trajectories, and impulses) there was no violation; the largest error/bound ratio was $0.95$. For one system ($\rho_A=0.90$, $\rho_F=0.08$, $\ell=1$, $\lambda=0.999$), taking all four remainder constants equal to $m$:
+\begin{center}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+$m$ & 0 & 0.002 & 0.005 & 0.01 & 0.02 & 0.04\\
+smallest certified $h$ & 3 & 3 & 3 & 3 & 4 & 4\\
+$\Lambda_{\mathrm{loc}}$ as $h\to\infty$ & 0 & 0.04 & 0.09 & 0.19 & 0.37 & 0.75\\
+\bottomrule
+\end{tabular}
+\end{center}
+So the required $h$ barely moves, while the $h$-independent floor grows linearly in $m$ ($\approx18.6\,m$ here) and the certificate is lost at about $m\approx0.054$.
+\end{remark}
+
+\section{Imperfect state reconstruction}\label{sec:recon}
+
+\paragraph{Setting.} So far $\Psi$ was exact. Let $\hat\Psi$ be the reconstruction actually used, define its error $\varepsilon(z):=\hat\Psi(z)-\Psi(z)$ on plant-generated contexts, and let the learner's policy be
+\[
+\widehat{\SRF}_k(z):=\hat\pi\big(F^{\,h-1+k}(\hat\Psi(z))\big),\qquad u_s=\widehat{\SRF}_{s\bmod\ell}(z_{\lfloor s/\ell\rfloor\ell})+v_s .
+\]
+Two ingredients are used as black boxes, so that the results below apply on top of any of Theorems~\ref{thm:main}--\ref{thm:nl}.
+
+\begin{assumption}[policy sensitivity profile]\label{as:prof}
+There are $c_\pi>0$ and $\rho_\pi\in(0,1)$ with $\norm{\hat\pi(F^Da)-\hat\pi(F^Db)}\le c_\pi\rho_\pi^{D}\norm{a-b}$ for all $D\ge0$ and all $a,b$ in the region containing the true and the estimated stale states. (Lemma~\ref{lem:contract}: $c_\pi=CL$, $\rho_\pi=\rho$. Theorem~\ref{thm:model}: $c_\pi=LC_F$, $\rho_\pi=\rho_F$. Lemma~\ref{lem:nlroll}(iii): $c_\pi=(L+M_\pi)C_F$, $\rho_\pi=\tilde\rho_F$.)
+\end{assumption}
+
+\begin{assumption}[exact-loop certificate]\label{as:cert}
+For the loop with exact reconstruction, any two trajectories satisfy, for every perturbation pair $(v,v')$ and all $t\ge1$,
+\[
+\norm{\delta x_t}\le\bar C\lambda^t\zeta+\bar C\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i},\qquad\lambda>\rho_\pi,
+\]
+with $\zeta$ the state mismatch on the initial window. This is the conclusion of Theorem~\ref{thm:main}, \ref{thm:eiss}, \ref{thm:model} or \ref{thm:nl} when the respective $\Lambda<1$.
+\end{assumption}
+
+\begin{lemma}[reconstruction error is an exogenous input]\label{lem:recon}
+For any trajectory of the learner's loop put
+$w_s:=\widehat{\SRF}_k(z_{t_j})-\SRF_k(z_{t_j})$, $s=t_j+k$. Then
+\[
+\norm{w_s}\le c_\pi\rho_\pi^{\,h-1+k}\,\norm{\varepsilon(z_{t_j})},
+\]
+and the trajectory \emph{is} a trajectory of the exact loop driven by $v+w$.
+\end{lemma}
+\begin{proof}
+$\widehat{\SRF}_k(z)$ and $\SRF_k(z)$ are $\hat\pi\circ F^{h-1+k}$ evaluated at $\Psi(z)+\varepsilon(z)$ and at $\Psi(z)$, so Assumption~\ref{as:prof} gives the bound. The context $z$ is real plant data, hence $\Psi(z_{t_j})=x_{t_j-h+1}$, and $u_s=\SRF_k(z_{t_j})+(v_s+w_s)$. After the fact $v+w$ is a fixed sequence, and the exact loop driven by it reproduces the same trajectory by induction. Assumption~\ref{as:cert} (like Theorem~\ref{thm:main}) is pathwise, so it applies even though $w$ depends on the trajectory.
+\end{proof}
+
+\begin{theorem}[bounded or vanishing errors]\label{thm:recon}
+Under Assumptions~\ref{as:prof}, \ref{as:cert}, compare the learner's loop (reconstruction $\hat\Psi$, perturbation $v$) with an exact-reconstruction loop without perturbation. Let $\epsilon_j:=\norm{\varepsilon(z_{t_j})}$ be the errors made along the learner's own contexts. Then for all $t\ge1$
+\[
+\norm{\delta x_t}\le\bar C\lambda^t\zeta+\bar C\sum_{i<t}\lambda^{t-1-i}\Big(\norm{v_i}+c_\pi\rho_\pi^{\,D_i}\,\epsilon_{\lfloor i/\ell\rfloor}\Big),\qquad D_i=h-1+(i\bmod\ell).
+\]
+In particular:
+\begin{enumerate}
+\item[(i)] \emph{bounded errors} $\epsilon_j\le\bar\epsilon$, $\norm{v_i}\le\bar v$: $\ \limsup_t\norm{\delta x_t}\le\dfrac{\bar C}{1-\lambda}\big(\bar v+c_\pi\rho_\pi^{\,h-1}\bar\epsilon\big)$;
+\item[(ii)] \emph{vanishing errors} $\epsilon_j\to0$ and $v\to0$: $\norm{\delta x_t}\to0$;
+\item[(iii)] \emph{summable errors}: the trajectory cost satisfies
+\[
+\sum_{t\le T}\norm{\delta y_t}\le\frac{L_\psi\bar C}{1-\lambda}\Big(\sum_i\norm{v_i}+\frac{c_\pi\rho_\pi^{\,h-1}}{1-\rho_\pi}\sum_j\epsilon_j\Big).
+\]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Lemma~\ref{lem:recon} and Assumption~\ref{as:cert} with $\delta v=v+w$. For (i), $\sum_{i<t}\lambda^{t-1-i}\le1/(1-\lambda)$ and $\rho_\pi^{D_i}\le\rho_\pi^{h-1}$. For (ii), a convolution of $\lambda^{\,\cdot}$ with a null sequence is null. For (iii), swap the sums and use $\sum_{k<\ell}\rho_\pi^{h-1+k}\le\rho_\pi^{h-1}/(1-\rho_\pi)$, which does not depend on $\ell$.
+\end{proof}
+
+\begin{corollary}[imitation with an imperfect reconstruction]\label{cor:imit}
+Let the expert have inputs $u^*$ and contexts $z^*$, share the learner's first $h$ steps, and let $\tilde\jmath_s:=\norm{u^*_s-\widehat{\SRF}_{s\bmod\ell}(z^*_{\lfloor s/\ell\rfloor\ell})}$ be the loss the learner actually minimizes on expert data ($\tilde J_{\mathrm{demo}}=\sum_s\tilde\jmath_s$). Then
+\[
+J_{\mathrm{traj}}\le\frac{L_\psi\bar C}{1-\lambda}\Big(\tilde J_{\mathrm{demo}}+\frac{c_\pi\rho_\pi^{h-1}}{1-\rho_\pi}\sum_j\big(\epsilon^*_j+\epsilon_j\big)\Big),
+\]
+with $\epsilon^*_j=\norm{\varepsilon(z^*_{t_j})}$ the reconstruction error on expert contexts and $\epsilon_j$ the one on the learner's contexts.
+\end{corollary}
+\begin{proof}
+The expert is the exact loop driven by $v^{\mathrm{demo}}_s=u^*_s-\SRF(z^*)$, and $\norm{v^{\mathrm{demo}}_s}\le\tilde\jmath_s+\norm{\widehat{\SRF}(z^*)-\SRF(z^*)}\le\tilde\jmath_s+c_\pi\rho_\pi^{D_s}\epsilon^*_{\lfloor s/\ell\rfloor}$. The learner is the exact loop driven by $w$. Apply Assumption~\ref{as:cert} with $\delta v=v^{\mathrm{demo}}-w$ and sum as in Theorem~\ref{thm:recon}(iii).
+\end{proof}
+
+\paragraph{Errors that depend on the trajectory.} Theorem~\ref{thm:recon} needs the realized errors $\epsilon_j$ along the learner's own contexts, which one cannot read off the training data. A learned $\hat\Psi$ is typically accurate on the nominal (expert) contexts and drifts off them. The following condition captures this: the error is small on the reference contexts and Lipschitz away from them.
+
+\begin{assumption}[Lipschitz error]\label{as:lipeps}
+Let $\norm z_\infty$ be the largest norm of an entry of a context ($y$'s and $u$'s). For the learner's contexts $z^A$ and the reference contexts $z^B$ (of the exact-reconstruction loop to compare with, e.g.\ the expert),
+\[
+\norm{\varepsilon(z^A_{t_j})-\varepsilon(z^B_{t_j})}\le L_\varepsilon\norm{z^A_{t_j}-z^B_{t_j}}_\infty,\qquad \bar\epsilon_j:=\norm{\varepsilon(z^B_{t_j})}.
+\]
+Here $\bar\epsilon_j$ is the in-distribution error and $L_\varepsilon$ is how fast it grows off distribution. If $\varepsilon$ is Lipschitz in the sum norm $\norm\cdot_{\mathcal Z}$ with constant $L_\varepsilon^{\mathcal Z}$, then $L_\varepsilon\le(2h-1)L_\varepsilon^{\mathcal Z}$.
+\end{assumption}
+
+\begin{theorem}[Lipschitz reconstruction errors]\label{thm:lipeps}
+Let Assumptions~\ref{as:recon}, \ref{as:prof}, \ref{as:cert}, \ref{as:lipeps} hold, and fix $\gamma\in(\max\{\lambda,\rho_\pi\},1]$. Put
+\[
+\kappa_\gamma:=c_\pi(\rho_\pi/\gamma)^{h-1},\qquad\Theta_\gamma:=\kappa_\gamma L_\varepsilon,\qquad g_\gamma:=\frac{\bar C}{\gamma-\lambda},
+\]
+and suppose the small-gain condition
+\begin{equation}\label{eq:SG}
+\kappa_\gamma L_\varepsilon\Big(1+g_\gamma\,(L_\psi+\kappa_\gamma)\Big)<1 .
+\end{equation}
+Then, with $\Xi:=g_\gamma\Theta_\gamma(L_\psi+\kappa_\gamma)/(1-\Theta_\gamma)<1$ and $\zeta_0:=\max\{\max_{-h<s\le0}\norm{\delta x_s},\max_{-h<i<0}\norm{\delta u_i}\}$, for all $t\ge1$,
+\[
+\norm{\delta x_t}\le A_1\gamma^t\zeta_0+A_2\max_{0\le i<t}\gamma^{t-i}\Big(\norm{v_i}+c_\pi\rho_\pi^{\,D_i}\,\bar\epsilon_{\lfloor i/\ell\rfloor}\Big),
+\]
+\[
+A_1=\frac{\bar C+g_\gamma\Theta_\gamma/(1-\Theta_\gamma)}{1-\Xi},\qquad A_2=\frac{g_\gamma}{(1-\Theta_\gamma)(1-\Xi)} .
+\]
+In particular, if $\norm{v_i}\le\bar v$ and $\bar\epsilon_j\le\bar\epsilon$, then $\limsup_t\norm{\delta x_t}\le A_2(\bar v+c_\pi\rho_\pi^{h-1}\bar\epsilon)$.
+\end{theorem}
+
+\begin{proof}
+Write $e_t=\norm{\delta x_t}$, $\mu_s=\norm{\delta u_s}$, $\varepsilon^A_j=\varepsilon(z^A_{t_j})$, and use weighted maxima $\norm{x}_\gamma=\max_i\gamma^{-i}x_i$ over a finite horizon (indices $i\ge-h+1$; entries with $i\le0$ are bounded by $\zeta_0$). Let $w$ be as in Lemma~\ref{lem:recon}.
+
+\emph{(1) Exact-loop bound.} By Lemma~\ref{lem:recon} and Assumption~\ref{as:cert}, $e_t\le\bar C\lambda^t\zeta_0+\bar C\sum_{i<t}\lambda^{t-1-i}(\norm{v_i}+\norm{w_i})$. Since $\sum_{r\ge0}\gamma^{-1}(\lambda/\gamma)^r=1/(\gamma-\lambda)$,
+\[
+\norm e_\gamma\le\bar C\zeta_0+g_\gamma\big(\norm w_\gamma+\norm v_\gamma\big).
+\]
+\emph{(2) Error of the estimate.} By Lemma~\ref{lem:recon} and Assumption~\ref{as:lipeps}, for $s=t_j+k$, $\tau=\tau_j=s-D_s$:
+$\norm{w_s}\le c_\pi\rho_\pi^{D_s}\big(\bar\epsilon_j+L_\varepsilon\norm{\delta z_{t_j}}_\infty\big)$.
+
+\emph{(3) Context mismatch.} The context holds $y_i$, $i\in[\tau,t_j]$, and $u_i$, $i\in[\tau,t_j)$, so $\norm{\delta z_{t_j}}_\infty\le\max\{L_\psi\max_{[\tau,t_j]}e_i,\ \max_{[\tau,t_j)}\mu_i\}$. For $\gamma\le1$ and $i\ge\tau$, $\gamma^i\le\gamma^\tau$, hence $\norm{\delta z_{t_j}}_\infty\le\gamma^\tau\max\{L_\psi\norm e_\gamma,\norm\mu_\gamma\}$.
+
+\emph{(4) Input mismatch.} $u^A_i-u^B_i=[\SRF(z^A_i)-\SRF(z^B_i)]+w_i+v_i$, so by Assumption~\ref{as:prof}, $\mu_i\le c_\pi\rho_\pi^{D_i}e_{\tau(i)}+\norm{w_i}+\norm{v_i}$, and since $\gamma^{\tau(i)-i}=\gamma^{-D_i}$, $\norm\mu_\gamma\le\zeta_0+\kappa_\gamma\norm e_\gamma+\norm w_\gamma+\norm v_\gamma$.
+
+\emph{(5) Close the loop.} Multiply (2) by $\gamma^{-s}$ and use $\gamma^{\tau-s}=\gamma^{-D_s}$, $\rho_\pi^D\gamma^{-D}\le(\rho_\pi/\gamma)^{h-1}$:
+\[
+\norm w_\gamma\le f_\epsilon+\Theta_\gamma\Big[(L_\psi+\kappa_\gamma)\norm e_\gamma+\norm w_\gamma+\norm v_\gamma+\zeta_0\Big],\qquad f_\epsilon:=\max_s\gamma^{-s}c_\pi\rho_\pi^{D_s}\bar\epsilon_{\lfloor s/\ell\rfloor}.
+\]
+Since \eqref{eq:SG} implies $\Theta_\gamma<1$, solve for $\norm w_\gamma$, substitute into (1), and collect $\norm e_\gamma$; the coefficient of $\norm e_\gamma$ on the right is $\Xi<1$ exactly by \eqref{eq:SG}. This gives
+$\norm e_\gamma\le A_1\zeta_0+A_2(\norm v_\gamma+f_\epsilon)$. Taking the horizon equal to $t$ and multiplying by $\gamma^t$ gives the claim, since $\gamma^t\norm v_\gamma=\max_i\gamma^{t-i}\norm{v_i}$ and $\gamma^tf_\epsilon=\max_s\gamma^{t-s}c_\pi\rho_\pi^{D_s}\bar\epsilon_{\lfloor s/\ell\rfloor}$.
+\end{proof}
+
+\begin{remark}[reading the condition]
+The right way to read \eqref{eq:SG} is that a reconstruction error enters the action only through $\hat\pi\circ F^{h-1+k}$, so any growth of the error $L_\varepsilon$ is attenuated by $\kappa_\gamma\propto\rho_\pi^{h-1}$. Because $\kappa_\gamma\to0$ exponentially in $h$, the condition holds for \emph{every} fixed $L_\varepsilon$ once $h$ is large, provided $\bar C$ stays bounded (it is nonincreasing in $h$ by Corollary~\ref{cor:mono} for the certificate of Theorem~\ref{thm:main}), and more generally whenever $L_\varepsilon(h)\rho_\pi^{h-1}\to0$. The in-distribution error enters the final bound as $c_\pi\rho_\pi^{h-1}\bar\epsilon$, so it is attenuated in the same way; what is needed is that $\bar\epsilon(h)\rho_\pi^{h-1}$ be small, not that $\bar\epsilon$ vanish.
+\end{remark}
+
+\begin{remark}[numerical check]
+Using the exact-model linear loop of Theorem~\ref{thm:model} as the certificate ($c_\pi=LC_F$, $\rho_\pi=\rho_F$), I simulated learner loops with two different initial windows, random perturbations on the learner, and (a) an arbitrary bounded error sequence for Theorem~\ref{thm:recon}, and (b) an error $\varepsilon(z)=\varepsilon_0+c\tanh(Wz)$ with $L_\varepsilon$ set to between $20\%$ and $95\%$ of the largest value allowed by \eqref{eq:SG} for Theorem~\ref{thm:lipeps}. Over 60{,}640 trajectory comparisons in each case there was no violation; the largest error/bound ratios were $0.83$ for (a) and $0.28$ for (b), so (b) is conservative. For one system ($\rho_A=0.93$, $\rho_F=0.19$, $\ell=1$, $\lambda=0.97$, $\gamma=0.985$) the largest $L_\varepsilon$ allowed by \eqref{eq:SG} is:
+\begin{center}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+$h$ & 3 & 4 & 6 & 8 & 12 & 20\\
+exact-loop $\Lambda''$ & 1.28 & 0.25 & 0.009 & $<10^{-3}$ & $<10^{-3}$ & $<10^{-3}$\\
+largest allowed $L_\varepsilon$ & --- & 0.19 & 7.1 & 199 & $1.5\!\times\!10^{5}$ & $9\!\times\!10^{10}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{remark}
+
+\begin{remark}[limitations]
+\begin{itemize}
+\item \emph{What is certified.} Theorem~\ref{thm:recon} is a statement about the \emph{realized} errors on the learner's own contexts. Theorem~\ref{thm:lipeps} converts an in-distribution error $\bar\epsilon$ plus a Lipschitz constant $L_\varepsilon$ into a bound, but both must be obtained from the learned $\hat\Psi$ (e.g.\ validation error on expert contexts and a Lipschitz bound on the error); I do not give a way to estimate $L_\varepsilon$ from data.
+\item \emph{Norms.} Assumption~\ref{as:lipeps} is stated in the sup norm over context entries; converting from the sum norm costs a factor $2h-1$, which is mild next to $\rho_\pi^{h-1}$. The bound has $\max_i\gamma^{t-i}$ rather than a sum over $i$, so it is an $L_\infty$-type ISS bound; the trajectory-cost form (Corollary~\ref{cor:imit}) is available only for errors treated as exogenous.
+\item \emph{The factor 2.} In Corollary~\ref{cor:imit} the reconstruction error is charged on both the expert contexts and the learner contexts, because for a general nonlinear $\hat\pi$ the second difference of $\SRF-\widehat{\SRF}$ across two contexts cannot be bounded by the first. For an affine policy and rollout this should reduce to $\norm{\varepsilon(z^*)-\varepsilon(z^A)}$, but I have not written it out.
+\item \emph{Regions.} In the local nonlinear version (Theorem~\ref{thm:nl}) the estimated stale states must stay in the region of Assumption~\ref{as:nonlin}.
+\item \emph{Unstable estimators.} Nothing here covers a $\hat\Psi$ whose errors are not Lipschitz in the context (e.g.\ a nearly singular inverse of the observability map at small $h$): then neither $L_\varepsilon$ nor the realized $\epsilon_j$ is controlled.
+\end{itemize}
+\end{remark}
+
+\section{Context substitutes for chunking}
+
+\begin{corollary}[monotonicity in context]\label{cor:mono}
+$N_{h,\ell}(j)$ is nonincreasing in $h$, and so are $\Gamma_\alpha$, $\Lambda_\alpha$, $\bar\Sigma_\alpha$ and $\bar C$. Hence the set of certified chunk lengths $\mathcal L_\alpha(h):=\{\ell:\Lambda_\alpha(h,\ell)<1\}$ satisfies $\mathcal L_\alpha(h)\subseteq\mathcal L_\alpha(h+1)$, and $\ell_{\min}(h):=\min\mathcal L_\alpha(h)$ is nonincreasing in $h$.
+\end{corollary}
+
+\begin{corollary}[no chunking needed]\label{cor:nochunk}
+For $\ell=1$, $\Gamma_\alpha(h,1)=q^h/(1-q)$, so non-chunked stale-state roll-forward is certified iff
+\[
+h\;>\;h_1:=\frac{\log\!\big(C^2L/(\rho(1-q))\big)}{\log(1/q)} .
+\]
+For general $\ell$ the delay is $E=\ell(\lfloor (h-1)/\ell\rfloor+1)\ge h$ and $\Gamma_\alpha\le \ell q^{E}/(1-q^\ell)\le \ell q^{h}/(1-q^{\ell})$, so $h>\log\!\big(C^2L\ell/(\rho(1-q^\ell))\big)/\log(1/q)$ is sufficient for any $\ell$.
+\end{corollary}
+
+\begin{remark}[sanity check at $h=1$]
+Then $\Gamma_\alpha=\ell q^\ell/(1-q^\ell)$ and $\Lambda_\alpha<1$ requires $\ell\gtrsim\log(C^2L/\rho)/\log(1/q)$ (up to the logarithmic factor), the same scaling as Proposition~3.1 of Zhang et al.\ (chunk length logarithmic in the stability constants).
+\end{remark}
+
+\paragraph{Numerical illustration.}
+For $\rho=0.9$, $C=1.5$, $L=3$, $\alpha=\tfrac12$, evaluating the closed form gives:
+\begin{center}
+\begin{tabular}{@{}l*{9}{r}@{}}
+\toprule
+$h$ & 1 & 20 & 40 & 60 & 80 & 90 & 94 & 95 \\
+$\ell_{\min}(h)$ & 131 & 128 & 123 & 58 & 35 & 11 & 3 & 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+so $h_1=95$ here. This is for the particular rate $\lambda=\sqrt\rho\approx0.949$ ($\alpha=\tfrac12$); certifying \emph{some} exponential rate with $\ell=1$ needs only $h>41$ (Remark~\ref{rem:rate}), at a rate close to $1$. (The closed forms for $\Gamma_\alpha$ and $\bar\Sigma_\alpha$ were checked against brute-force sums, and Theorem~\ref{thm:main} against the exact worst-case recursion \eqref{eq:R}, over 269 random parameter/phase combinations with no violations. Theorem~\ref{thm:eiss} and Corollary~\ref{cor:eios} were additionally checked on simulated closed loops $x^+=Ax+Bu$, $y=x$, with two different initial windows and two different perturbation sequences, over 104{,}160 (trajectory, time) comparisons with no violation; the largest observed ratio of error to bound was $0.93$, so the bound is not vacuous. This is a sanity check, not a substitute for the proof.)
+
+\section{What this does and does not show}
+\begin{itemize}
+\item \textbf{Certificate, not necessity.} Corollary~\ref{cor:mono} says the \emph{sufficient condition} relaxes with $h$. It does not show that the true minimal stabilizing chunk length decreases; that needs a matching lower bound (e.g.\ an instance in the family of Simchowitz et al.\ where $\ell=1$ is provably unstable for $h<h_1$ and stable above).
+\item \textbf{Slow then sharp.} For $h\le\ell$, $\Gamma_\alpha=(\ell-h+1)q^\ell+\ell q^{2\ell}/(1-q^\ell)$: context only removes $h-1$ of the $\ell$ terms, a linear gain. The exponential gain $q^{E}$, $E\ge h$, appears once $h$ exceeds the relevant $\ell$. In the example, $\ell_{\min}$ moves from 131 to 123 over $h=1\to40$ and then collapses. Roughly, context and chunk length trade one-for-one through the effective delay $E(h,\ell)$.
+\item \textbf{Not an interval in $\ell$.} $E$ is a sawtooth in $\ell$. For $h=60$ in the example, $\ell=58$ is certified but $\ell=60,\dots,67$ are not, so $\ell_{\min}(h)$ is the smallest certified length, not a threshold.
+\item \textbf{The mechanism is staleness, not information.} The policy is \emph{required} to read an old state even though recorded actions would let it roll the estimate up to the present. Doing so would give a fresher estimate but would remove the contraction; the certificate is about the former. A learned policy fitted by ridge regression on contexts is not guaranteed to land in this class; closing that gap (learn $(\hat\pi,\hat f,\Psi)$ explicitly, or show regression is close to $\SRF$ in a Lipschitz sense) is the main open step.
+\item \textbf{Chunk-aligned starts.} Theorem~\ref{thm:eiss} is stated for trajectories that start at a chunk boundary, as in the report. For a start at phase $k_0\neq0$ the first partial chunk only removes terms from the recursion (it needs a longer window), so the same bound should hold, but I have not written that out. Uniformity over initial phase is part of E$\delta$ISS for a periodic closed loop.
+\item \textbf{Exact reconstruction.} Dropped in Section~\ref{sec:recon}: a reconstruction error $\varepsilon$ enters as an additional input perturbation of size $\le c_\pi\rho_\pi^{h-1+k}\norm\varepsilon$ at step $k$ of each chunk, so bounded or vanishing errors need no extra condition (Theorem~\ref{thm:recon}), and errors that grow off the expert's contexts are tolerated under the small-gain condition \eqref{eq:SG}.
+\item \textbf{Assumptions to verify.} Assumption~\ref{as:plant} (open-loop EISS of $f$) and the contraction of $(\hat\pi,\hat f)$ in Assumption~\ref{as:sim} have to be established for the linear class (e.g.\ stable linear plants) before this applies to the simulations.
+\end{itemize}
+
+
+\end{document}

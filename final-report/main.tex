@@ -1,0 +1,134 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex}
+\ifPDFTeX\usepackage{times}\else\usepackage{fontspec}\setmainfont{Times New Roman}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Final Report}
+\jmlrworkshop{ESE 6180 Final Report}
+\title[History and Action Chunking]{When Can Longer History Replace Longer Action Chunks?}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\graphicspath{{figures/}}
+\hypersetup{pdftitle={When Can Longer History Replace Longer Action Chunks?}}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+A controller can reduce the influence of state perturbations by committing to an action chunk or by starting its prediction from an older reconstructed state and rolling forward in a contracting simulator. We study this tradeoff on a partially observed nonlinear plant and its linearization. Two observations suffice for exact reconstruction in both systems, allowing us to vary the age of the reconstructed state while keeping reconstruction exact. The shortest stable execution length falls from 16 at history length 2 to 1 at history length 11. A sufficient condition from the delay-aware stability theorem certifies one-action execution at history length 34 for the chosen decay rate. Across the 6,800 trials at certified settings, the measured pulse responses satisfy the pointwise disturbance bound, and the corresponding unperturbed rollouts satisfy the cumulative imitation bound.
+\end{abstract}
+
+\section{Why feedback timing matters}
+Imagine that the sensor reports position and that the hidden coordinate contributes to its change. A push first changes the hidden coordinate, which then changes the next measured position. An aggressive controller can turn that small push into a larger one by feeding the reconstructed hidden coordinate back into the actuator. When the controller replans after every action, that reinforcing loop has repeated opportunities to act. An action chunk interrupts the loop temporarily because its remaining commands are already fixed.
+
+The experiment asks whether a controller can still update every step while weakening that reinforcing loop. At each update we reconstruct a state in the past and simulate forward to the present. A contracting simulator makes its forecast less sensitive to differences in that starting state. The controller therefore updates frequently, while each update responds less strongly to a disturbance. In this example, reconstructing farther in the past also postpones the first time a particular disturbance can enter a plan. These two effects are built into the controller and can be varied independently of how many commands it commits to.
+
+\section{Plants and controller}
+Action chunking commits the controller to multiple predicted actions before the next measurement can change its plan \citep{zhang2025}. The stale-state roll-forward policy studied here adds a second interval of open-loop prediction before the first action is executed \citep{srfnotes}. To isolate that effect we use the plant from Example 7.37 of the course notes \citep{ese618}, together with its linearization:
+\begin{equation}
+ F_\phi(x)=
+ \begin{bmatrix}0.5x_1+x_2\\0.5x_2+0.1\phi(x_1)\end{bmatrix},
+ \qquad x_{t+1}=F_\phi(x_t)+Bu_t,\quad B=(0,1)^\top,\quad y_t=x_{1,t}.
+ \label{eq:plant}
+\end{equation}
+Here \(\phi(a)=\sin a\) for the nonlinear plant and \(\phi(a)=a\) for the linear plant. From \(h\ge 2\) observations at a chunk boundary \(b\), we recover \(x_s=(y_s,y_{s+1}-0.5y_s)^\top\) for \(s=b-h+1\). This identity remains exact under actuator perturbations because the actuator enters only the second equation.
+
+We use the hand-set policy \(\widehat\pi(x)=2.4x_2\) and internal plant \(\widehat f(x,u)=F_\phi(x)+B(u-2.4x_2)\). Inside the simulator, the policy cancels the extra term and gives the update \(F_\phi\). Outside the simulator, the true plant receives the full control input. At a boundary \(b\), the controller plans
+\begin{equation}
+ u_{b+k}^{\mathrm{plan}}=2.4\,e_2^\top F_\phi^{\,h-1+k}(x_s),
+ \qquad k=0,\ldots,\ell-1,
+ \label{eq:plan}
+\end{equation}
+where the superscript denotes composition. It applies these \(\ell\) actions and replans at \(b+\ell\). The mismatch makes the experiment diagnostic. Fresh one-action feedback on the linear plant raises the second diagonal entry of its update matrix from \(0.5\) to \(2.9\), while the simulator itself contracts. Larger \(h\) moves the reconstruction farther back in time and increases the number of simulated steps before the first executed action.
+
+\paragraph{One planning call by hand.}
+Suppose the last two readings are \(0.20\) and \(0.15\). The older hidden coordinate was \(0.15-0.5(0.20)=0.05\), so the older state is \((0.20,0.05)\). Starting from that state, the linear simulator predicts \((0.15,0.045)\) one step later. The first planned action is therefore \(2.4(0.045)=0.108\). The forecast of the hidden coordinate came from the simulator, since the sensor supplied the present first coordinate alone. With \(\ell=1\) the controller reconstructs and forecasts again at the next reading. With \(\ell=3\) it uses the next two commands from this same simulation before it reconstructs again.
+
+When \(h=11\), the first command uses a ten-step forecast from the oldest state in the buffer. The simulator still reconstructs from two readings, now the oldest pair in that buffer. Thus changing \(h\) changes the age of the information that drives the command, while changing \(\ell\) changes how long the command sequence runs before the next planning call. A long forecast may also respond slowly to a genuine change in the plant. The pulse experiment measures disturbance amplification, and the expert comparison measures the separate cost of action mismatch.
+
+\section{Stability checks}
+Use the state norm \(\norm{x}_S=\norm{Sx}_2\), where \(S=\operatorname{diag}(1/\sqrt{10},1)\). The Jacobian of \(F_\phi\) in these coordinates is \(0.5I+\sqrt{0.1}\left[\begin{smallmatrix}0&1\\\phi'(x_1)&0\end{smallmatrix}\right]\). The off-diagonal matrix has norm at most one for both plants. Hence the true plant and the closed-loop simulator have state contraction bound \(\rho=0.5+\sqrt{0.1}\), the plant input gain is one, and the policy Lipschitz constant is \(L=2.4\).
+
+\paragraph{Delay-aware certificate.}
+Fix \(\alpha=1/2\), put \(q=\rho^\alpha\) and \(\lambda=\rho^{1-\alpha}\approx0.903\), and define
+\[
+ N_{h,\ell}(j)=\min\{\ell,\max\{0,j\ell-h+1\}\},
+ \qquad
+ \Lambda_\alpha(h,\ell)=\frac{L}{\rho}\sum_{j\ge 1}N_{h,\ell}(j)q^{j\ell}.
+\]
+The count \(N_{h,\ell}(j)\) records how many actions of the chunk \(j\) boundaries back could already have influenced the reconstructed stale state. Increasing \(h\) can only decrease that count. The theorem certifies the setting when \(\Lambda_\alpha<1\). For a pair sharing its initial history and with input perturbation difference \(v\), the resulting bound is
+\begin{equation}
+ \norm{x_t-x'_t}_S\le \bar C\sum_{i=0}^{t-1}\lambda^{t-1-i}|v_i|,
+ \qquad
+ \bar C=1+\frac{L q^{h-1}}{\rho(1-\Lambda_\alpha)}
+ \max_{0\le k<\ell}q^k\left(k+\frac{\ell q^\ell}{1-q^\ell}\right).
+ \label{eq:bound}
+\end{equation}
+For \(\ell=1\), the kernel simplifies to \(\Lambda_\alpha(h,1)=Lq^h/[\rho(1-q)]\), which gives \(h\ge34\) for the chosen constants.
+
+For example, take \(h=5\) and \(\ell=3\). The reconstructed state is at time \(b-4\). All three actions from the immediately preceding chunk, at \(b-3,b-2,b-1\), came too late to affect it. The chunk before that ran at \(b-6,b-5,b-4\). Its first two actions can affect the reconstructed state, since an action at time \(t\) first affects \(x_{t+1}\). This gives \(N_{5,3}(1)=0\) and \(N_{5,3}(2)=2\). The certificate adds the possible contributions of earlier chunks, weighted by decay. Requiring their total gain to be below one ensures that disturbances cannot sustain themselves through repeated planning calls at the specified rate.
+
+\paragraph{Boundary matrix.}
+For the linear plant let \(A=DF_\phi(0)\). Initialize an augmented state with the last \(h\) physical states in chronological order. For each of the \(\ell\) steps, shift the history and append the result of applying \(A\) to the newest state plus \(B\) times the planned action in \eqref{eq:plan}, computed from the original oldest state. The resulting matrix \(M_{h,\ell}\) advances one chunk. We report \(\operatorname{spr}(M_{h,\ell})^{1/\ell}\), where \(\operatorname{spr}\) denotes spectral radius. The matrix gives the exact linear stability test and is also the Jacobian of the nonlinear chunk map at zero. In this example the entries in the linear updates and plans are nonnegative. Since \(|\sin a-\sin b|\le |a-b|\), each nonlinear history difference in componentwise absolute value is bounded at the next boundary by applying \(M_{h,\ell}\) to the current absolute difference. A Schur matrix therefore also gives global exponential incremental stability for the nonlinear plant.
+
+\section{Experiment and results}
+Following the midterm's history and execution comparisons, we first fix \(\ell=1\) and sweep \(h=2,\ldots,36\), then fix \(h\in\{2,8,11,34\}\) and sweep \(\ell=1,\ldots,56\). Each setting uses 40 paired initial conditions and 200 scored steps. The two runs share a plant-consistent warm-up and use the same policy. One run receives an extra actuator input of \(0.02\) at the first executed action. Subsequent perturbations are zero. The score averages \(\norm{x_t-x'_t}_S^2\) over steps and pairs, including unstable cases. A separate dense boundary-matrix and certificate sweep supplies the shortest lengths in Table~\ref{tab:threshold}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Shortest stable and certified execution lengths for selected histories. The stability thresholds agree for both plants. The certificate fixes \(\lambda\approx0.903\).}
+\label{tab:threshold}
+\begin{tabular}{rrr}
+\toprule
+History \(h\) & Shortest stable \(\ell\) & Shortest certified \(\ell\)\\
+\midrule
+2 & 16 & 49\\
+8 & 6 & 48\\
+10 & 2 & 47\\
+11 & 1 & 47\\
+22 & 1 & 21\\
+34 & 1 & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=.93\linewidth]{overview_history.png}
+\caption{One-action execution as observation history increases. Red crosses refer to equilibrium instability. Open circles indicate certification at the fixed rate.}
+\label{fig:history}
+\end{figure}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=.93\linewidth]{overview_execution.png}
+\caption{Execution-length sweep at four histories. The inset resolves differences in the low-error range while the main axes retain the unstable cases.}
+\label{fig:execution}
+\end{figure}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=.93\linewidth]{impulse_bound.png}
+\caption{Pointwise pulse response. The solid curves give the maximum across the 40 pairs at each step. Dashed curves show \(\bar C(0.02)\lambda^{t-1}\) for the corresponding setting.}
+\label{fig:pulse}
+\end{figure}
+
+\paragraph{Stability and certification thresholds.}
+Figure~\ref{fig:history} shows that one-action execution can amplify the pulse at short histories. At \(h=11\), the per-step boundary rate is \(0.990\) and one-action execution is stable. The fixed-rate theorem certificate succeeds at \(h=34\). The theorem bounds feedback using global Lipschitz gains and requires a specific decay rate. Figure~\ref{fig:execution} shows the same tradeoff at fixed histories. With \(h=2\), one must commit to a substantially longer chunk before stability is recovered. The nonlinear pulse error can be small even where the equilibrium is locally unstable. At \(h=8,\ell=1\), the equilibrium rate is \(1.039\) while the nonlinear mean squared pulse error is \(6.28\times10^{-5}\). That pulse experiment samples finite trajectories, on which the sine coupling can have a smaller slope than it does at zero.
+
+The threshold at \(h=11\) tells us when the feedback loop first decays, and the measured rate of \(0.990\) there indicates slow decay near equilibrium. The certificate asks for a uniform upper bound with a decay factor of about \(0.903\) per step and estimates the loop gain using the largest sensitivities allowed by the Lipschitz bounds. Both the specified rate and the use of worst-case gains contribute to the gap between the two thresholds. The range from \(h=11\) through \(h=33\) contains stable one-action settings established by the boundary analysis.
+
+\paragraph{Direct comparison with the theorem.}
+Figure~\ref{fig:pulse} compares two settings that pass the certificate, \((h,\ell)=(2,50)\) and \((34,1)\). Both produce mean squared pulse errors of order \(4\times10^{-6}\). The first sample alone contributes \(0.02^2/200=2\times10^{-6}\), because the pulse changes the next state by \(B(0.02)\) before feedback can react. Across all 6,800 certified episodes in the focused suite, the largest observed ratio of measured error to the pointwise bound was \(0.675\).
+
+\paragraph{Imitation check.}
+We also compare the unperturbed controller rollout with a full-state reference expert \(u_t^\star=-0.2x_{2,t}^\star\). At the same chunk boundaries we run the learner's planning rule on the expert history to compute the action residual \(v_t=u_t^\star-u_t^{\mathrm{plan}}(z^\star_b)\). With \(J_{\mathrm{demo}}=\sum_t|v_t|\) and \(J_{\mathrm{traj}}=\sum_{t=1}^{200}|y_t-y_t^\star|\), summing \eqref{eq:bound} gives \(J_{\mathrm{traj}}\le\sqrt{10}\,\bar C J_{\mathrm{demo}}/(1-\lambda)\). All certified episodes satisfy this inequality. This check measures expert tracking, whereas the plots measure the response of two executions of the same controller to an input difference.
+
+\section{Conclusion}
+On these systems, increasing the age of the reconstructed state allows a shorter execution chunk to recover from an actuator perturbation. The construction makes the mechanism explicit: the contracting simulator reduces the influence of the old state before any planned action is applied. The boundary matrix establishes stability earlier than the fixed-rate certificate in both models. Since the policy gain and model mismatch were chosen by hand and two observations already suffice for reconstruction, the experiment isolates stale-state roll-forward. Its conclusions apply to the specified model-based controller and test conditions.
+
+\bibliography{references}
+\end{document}

@@ -1,0 +1,29 @@
+{
+  "dimensions": [
+    2,
+    4,
+    8,
+    16,
+    32
+  ],
+  "seeds": [
+    1118,
+    1119,
+    1120,
+    1121,
+    1122
+  ],
+  "expert_gain": -1.2,
+  "simulator_nominal_pole": -0.8,
+  "probe_sd": 0.05,
+  "training_trajectories": 128,
+  "training_steps": 100,
+  "ridge": 1e-06,
+  "history_max": 48,
+  "chunk_max": 100,
+  "scored_steps": 200,
+  "pulse": 0.02,
+  "pulse_seed": 1118,
+  "alpha": 0.5,
+  "arithmetic_digits": 65
+}
