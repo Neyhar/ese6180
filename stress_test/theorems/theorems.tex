@@ -252,4 +252,94 @@ $\Lambda>1$ (Theorem 1) & exact stability & 71,796 & 2.2\% unstable\\
 \end{tabular}
 \end{center}
 Ratios are measured after the first step for Theorems 1--3. The Theorem 2 figure for the worst starting history includes all steps. All data is in \texttt{stress\_test/results/}.
+
+%==================================================================
+\clearpage
+\section{How $\Lambda$ depends on history, chunk length and $\alpha$}
+This section evaluates the certificate formula of Theorem 1 directly. No simulation is involved. We use six sets of constants $(C,\rho,L)$:
+\begin{itemize}[nosep]
+\item the note's own example ($C=1.5$, $\rho=0.9$, $L=3$);
+\item the Pitfalls hard pair and the Example 7.37 system of Section~\ref{sec:named} ($C=6.99$, $\rho=0.958$, $L=1.16$ and $C=\sqrt{10}$, $\rho=0.826$, $L=2.4$);
+\item three of our 150 random systems, chosen by difficulty $C^2L/(1-\rho)$: the 6th easiest (\#74: $C=1$, $\rho=0.36$, $L=0.10$), the median (\#123: $C=1.28$, $\rho=0.71$, $L=1.41$) and the 6th hardest (\#35: $C=10.8$, $\rho=0.80$, $L=2.41$).
+\end{itemize}
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{lambda_shape.pdf}
+\caption{The certificate score $\Lambda$ as a function of history, chunk length and $\alpha$. A setting is certified when its curve is below the dashed line at 1. Dots in panel A mark the first certified history.}\label{fig:lambda}
+\end{figure}
+
+\textbf{A. History.} With one action per plan, $\Lambda_{1/2}(h,1)=\frac{C^2L}{\rho}\cdot\frac{q^h}{1-q}$ with $q=\sqrt\rho$. It falls by the same factor $q$ for every extra reading. It is a straight line on a log scale against $h$, and looks curved in panel A only because the $h$ axis is also logarithmic. Where it starts depends on $C^2L$, and how fast it falls depends on $\rho$. The first certified history is therefore 1 for the easy random system, 18 for the typical one, 61 for Example 7.37, 75 for the hard random system, 95 for the note's example and 365 for the Pitfalls pair. The Pitfalls pair is last because its $C\approx7$ enters squared and its $\rho=0.958$ makes the fall slow.
+
+\textbf{B. Chunk length.} At a fixed history, longer chunks lower $\Lambda$ only slowly, and not monotonically. Each dip occurs where $h-1$ is a whole multiple of $\ell$ (for example $\ell=39$ at $h=40$, and $\ell=47$ and 31 at $h=95$). There the stale state sits exactly on a chunk boundary, and the count $N_{h,\ell}(j)$ has the fewest nonzero terms. Between dips $\Lambda$ rises again. At history 60 the dip at $\ell=58$ falls below 1 while $\ell=60$--67 do not: this is the note's ``sawtooth'' example.
+
+\textbf{C. The choice of $\alpha$.} A larger $\alpha$ promises slower decay ($\lambda=\rho^{1-\alpha}$ closer to 1) but discounts the past more strongly ($q=\rho^\alpha$ smaller), so $\Lambda$ falls faster in $h$. For the note's example the first certified one-action history is 216, 95, 59 and 42 for $\alpha=0.25$, 0.5, 0.75 and 0.99. For the typical random system it is 44, 18, 11 and 8.
+
+\textbf{D. Chunk length versus history.} For the typical random system, chunks of 2--16 actions shift the curve down by at most a factor of about 5. About eight more readings of history does the same, since each reading multiplies $\Lambda$ by $q=\sqrt{0.713}=0.84$. Once history is long, all chunk lengths give essentially the same $\Lambda$: in the certificate, history is the stronger lever.
+
+%==================================================================
+\clearpage
+\section{Two named hard systems}\label{sec:named}
+The tests above use random systems. Here we repeat the analysis on two specific 2-state systems from the project, small enough to check by hand. Code: \texttt{stress\_test/named\_examples.py} and \texttt{named\_extras.py}; data: \texttt{stress\_test/results/named/}.
+
+\subsection*{The systems}
+\textbf{Pitfalls hard pair} (Simchowitz et al., Definition 4.1, $\mu=0.125$ as used in the project):
+\[
+x_{t+1}=A_1x_t+u_t,\quad A_1=\begin{bmatrix}1.125&0.1875\\-0.1875&0.75\end{bmatrix},\quad y_t=x_{2,t},\quad u=K_1x,\quad A_1+K_1=\mathrm{diag}(0,0.75).
+\]
+The simulator is exact and the policy is the expert's. The plant has a repeated eigenvalue $15/16$. It is stable but can amplify a state about sevenfold before it decays.
+
+\textbf{Derived hard system from Example 7.37} (the construction of the final report):
+\[
+x_{1,t+1}=0.5x_{1,t}+x_{2,t},\qquad x_{2,t+1}=0.5x_{2,t}+0.1\,\phi(x_{1,t})+u_t,\qquad y_t=x_{1,t},
+\]
+with $\phi(a)=a$ (linear) or $\sin a$ (sine), and policy $u=2.4x_2$. The simulator removes the policy term, so inside its own model the controller sees the plant evolve without input, while the real plant receives the full action. That deliberate mismatch is what makes short history dangerous. The state is reconstructed exactly from two readings: $x=(y_s,\,y_{s+1}-0.5y_s)$.
+
+\subsection*{Constants}
+\begin{itemize}[nosep]
+\item \emph{Example 7.37.} With $W=\mathrm{diag}(1,\sqrt{10})$, every Jacobian of the map (linear or sine, since $|\phi'|\le1$) becomes $\begin{bmatrix}0.5&1/\sqrt{10}\\c/\sqrt{10}&0.5\end{bmatrix}$ with $|c|\le1$, whose norm is at most $0.5+1/\sqrt{10}=0.816$. Hence $\rho=0.826$ (with a 0.01 margin) and $C=\mathrm{cond}(W)=\sqrt{10}$ in the ordinary norm. This holds for the sine plant as well. $L=2.4$.
+\item \emph{Pitfalls pair.} $\rho=15/16+0.02=0.958$; $C=\sup_k\norm{M^k}/\rho^k=6.99$ over the plant and the expert loop; $L=\norm{K_1}=1.16$.
+\end{itemize}
+
+\subsection*{What happens, and what Theorem 1 says}
+We swept every history $h=2,\dots,120$ and chunk lengths $\ell\in\{1,2,3,4,6,8,12,16\}$, computing the exact long-run growth per step. The sine plant has no single matrix, so for it we ran 400 small random starts per setting and recorded whether the state returned to the origin.
+
+\begin{center}\small
+\begin{tabular}{p{3.2cm}p{2.3cm}p{2.3cm}p{3.4cm}p{2.3cm}}
+\toprule
+ & One action unstable at & One action stable from & Theorem 1 certifies one action from ($\alpha=\tfrac12$; $\alpha\to1$) & Certified but unstable\\
+\midrule
+Pitfalls pair & $h=2$--8 & $h=9$ & 365; 167 & --- (none below 120)\\
+Example 7.37, linear & $h=2$--10 & $h=11$ & 61; 27 & 0 of 500\\
+Example 7.37, sine & $h=2$--10 & $h=11$--12 & 61; 27 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{named_examples.pdf}
+\caption{Left and middle: long-run growth of a kick per step against history, one line per chunk length; above the dashed line a kick grows forever. The shaded region is where Theorem 1 certifies one action. Right: on the sine plant, the fraction of 400 small starts that return to the origin.}\label{fig:named}
+\end{figure}
+
+\begin{itemize}[nosep]
+\item \textbf{Short history blows up.} At $(h,\ell)=(2,1)$ a kick grows by a factor of 1.53 per step on Example 7.37 and 1.09 on the Pitfalls pair. The sine plant does not explode, because $\sin$ saturates. Instead it settles at a wrong resting point 1.7--4 units from the origin.
+\item \textbf{Chunking helps at short history.} On Example 7.37 at $h=2$, 16 actions per plan bring the growth below 1 (0.993). On the Pitfalls pair, 16 actions suffice from $h=4$ and 8 from $h=6$. On the sine plant, 16 actions per plan return every start to the origin from $h=6$, while one action fails up to $h=10$.
+\item \textbf{More history replaces chunking.} One action per plan is stable from $h=9$ (Pitfalls) and $h=11$ (Example 7.37), at every longer history tested.
+\item \textbf{The certificate is safe but late.} Among uncertified settings, 49 of 452 (Example 7.37) and 40 of 952 (Pitfalls) are unstable, and no certified setting is. The certified threshold is 6 times the exact one on Example 7.37 and about 40 times on the Pitfalls pair.
+\end{itemize}
+
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{named_traces.pdf}
+\caption{Effect of a worst-direction kick of size 1. Red: short history, one action, grows without bound. Orange: the same short history with 16 actions per plan. Blue: enough history with one action. On Example 7.37 at $h=61$ Theorem 1 applies, and its limit (dashed) stays above the response.}\label{fig:namedtraces}
+\end{figure}
+
+\subsection*{Theorems 1--5 on these systems}
+\begin{itemize}[nosep]
+\item \textbf{Theorem 1.} On Example 7.37, every third of the 500 certified linear settings (167 of them) was checked with the exact worst kick: the worst used 40\% of the limit. On the sine plant, 400 random pairs of runs per certified setting also stayed within 40\%. On the Pitfalls pair nothing is certified below $h=120$, so there is nothing to check there.
+\item \textbf{Theorem 2.} On Example 7.37 at certified histories 61, 64, 80 and 100, the upper bound on the worst starting history is at most 0.42 of the limit.
+\item \textbf{Theorem 3.} \emph{Pitfalls pair:} the simulator is exact, so $M_x=M_u=0$. Theorem 3 certifies one action from $h=29$, compared with 365 for Theorem 1, and the worst response used at most 28\% of the limit. \emph{Example 7.37:} the plant differs from the simulator by the full policy term, $\Delta(x)=2.4x_2$, so $M_x=2.4$. The floor term $C_AM_x/(\lambda(1-q_A))$ alone exceeds 1, and Theorem 3 never applies.
+\item \textbf{Theorem 4.} Only the sine plant is nonlinear, and it has the same $M_x=2.4$ floor, so Theorem 4 does not apply. Its stability is covered by Theorem 1 through the weighted-norm constants.
+\item \textbf{Theorem 5.} On Example 7.37 with sensor noise of standard deviation $10^{-4}$ or $10^{-2}$, the realised reconstruction error is about $5\sigma$ (0.00053 and 0.058). Comparing 200 noisy runs with the noise-free loop at $h=61$ and 80, the response used at most 1.7\% of the limit, for linear and sine alike.
+\end{itemize}
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{named_extras.pdf}
+\caption{Theorems 2, 3 and 5 on the named systems. The dashed line at 1 is the theorem's limit.}\label{fig:namedextras}
+\end{figure}
+
+\textbf{Where these numbers come from.} The thresholds and growth rates are read from \texttt{named/pitfalls\_sweep.csv} and \texttt{named/ex737\_sweep.csv}. Each has $119$ histories $\times$ 8 chunk lengths $=952$ settings, and for Example 7.37 500 of them are certified, leaving 452 uncertified. The ratios for Theorems 2, 3 and 5 are in \texttt{named/extras.csv}, and the sine-plant results in \texttt{named/sine\_checks.csv}. The thresholds 365, 167, 61 and 27 come from evaluating $\Lambda_\alpha(h,1)$ with the constants above until it drops below 1. The factors 6 and 40 are $61/11$ and $365/9$.
+
 \end{document}
