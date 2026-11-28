@@ -145,3 +145,41 @@ ax.set(xscale="log", yscale="log", xlim=(.8, 80), ylim=(1, 500),
        ylabel="history the certificate asks for", title="The certificates are safe but cautious")
 ax.legend(fontsize=7.5)
 save(fig, "conservatism")
+
+# Theorem 1, time-domain view: actual effect of the worst one-step extra input v vs the promised limit.
+import sys as _sys
+_sys.path.insert(0, str(ROOT))
+from stress_test import certificates as _cert, linear_loops as _ll
+from stress_test.bounds import random_loop as _rl, spectral as _sp
+_rng = np.random.default_rng(3)
+_picks = []
+while len(_picks) < 6:
+    _s = _rl(_rng)
+    A_, B_, K_, F_ = _s["A"], _s["B"], _s["K"], _s["F"]
+    _rho = max(_sp(A_), _sp(F_)) + .02
+    if _rho >= 1:
+        continue
+    _C = max(_cert.transient_constants(A_, _rho), _cert.transient_constants(A_, _rho, B=B_), _cert.transient_constants(F_, _rho))
+    _L = np.linalg.norm(K_, 2)
+    _ell = [1, 1, 3, 1, 5, 2][len(_picks)]
+    _h = next((h for h in range(1, 400) if _cert.delay_gain(h, _ell, _C, _L, _rho) < 1), None)
+    if _h is None or _h > 120:
+        continue
+    _lam, _Cb, _rate = _cert.transient(_h, _ell, _C, _L, _rho)
+    _act = np.max(np.array(_ll.impulse_norms(A_, B_, K_, F_, _h, _ell, 120)), axis=0)
+    _picks.append((_s["n"], _h, _ell, _lam, _act, _Cb * _rate ** np.arange(120)))
+fig, ax = plt.subplots(2, 3, figsize=(12, 6.4), layout="constrained", sharex=True)
+for a_, (n_, h_, l_, lam_, act_, lim_) in zip(ax.flat, _picks):
+    t_ = np.arange(1, 121)
+    a_.fill_between(t_, act_, lim_, color="#2ca02c", alpha=.12)
+    a_.semilogy(t_, lim_, "--", color="k", lw=1.2, label="theorem's limit")
+    a_.semilogy(t_, act_, color="#d62728", lw=1.6, label="actual effect (worst direction)")
+    a_.set(title=f"{n_} states, history {h_}, {l_} action{'s' if l_ > 1 else ''}/plan, $\\Lambda$={lam_:.2f}", )
+    a_.title.set_fontsize(9.5)
+    a_.grid(alpha=.2)
+for a_ in ax[1]:
+    a_.set_xlabel("steps after the extra input $v$")
+for a_ in ax[:, 0]:
+    a_.set_ylabel("gap between the two runs")
+ax[0, 0].legend(fontsize=8)
+save(fig, "thm1_time")
