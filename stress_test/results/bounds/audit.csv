@@ -1,0 +1,14 @@
+claim,stated,computed,holds
+Gamma closed form equals brute-force sum,exact,max abs diff 2.0e-13,True
+Sigma_bar equals sup over t of the transient sum,exact,max rel diff 1.9e-16,True
+"h_1 = 95 for rho=.9, C=1.5, L=3, alpha=1/2",95,"h_1=94.62, first certified h=95",True
+l_min(h) table,"{1: 131, 20: 128, 40: 123, 60: 58, 80: 35, 90: 11, 94: 3, 95: 1}","{1: 131, 20: 128, 40: 123, 60: 58, 80: 35, 90: 11, 94: 3, 95: 1}",True
+lambda*(h) table,"{42: 0.998, 60: 0.972, 95: 0.949, 150: 0.933, 300: 0.918, 1000: 0.906}","{42: 0.9979, 60: 0.972, 95: 0.9485, 150: 0.9328, 300: 0.918, 1000: 0.9063}",True
+No exponential rate certified for h <= 40 (Remark 'best certified rate'),first h = 41,first h = 41,True
+'Certifying some rate needs only h > 41' (illustration paragraph),first h = 42,"first h = 41; Lambda_1(41,1) = 0.9977",False
+Sawtooth: h=60 certifies l=58 but not l=60..67,"58 yes, 60-67 no","{56: False, 57: False, 58: True, 59: True, 60: False, 61: False, 62: False, 63: False, 64: False, 65: False, 66: False, 67: False, 68: False, 69: False}",True
+"Lambda, Sigma_bar, C_bar nonincreasing in h",always,0 violations in 400x149 steps,True
+Lambda_alpha strictly decreasing in alpha,always,0 violations,True
+"At h=1, l_min scales like log(C^2L/rho)/log(1/q) up to a log factor",same order,"[(104, 15.2), (131, 38.2), (317, 91.8), (50, 14.4)]",True
+Lambda'' keeps the partial-chunk floor as l grows (fixed h),does not tend to 0,"[2.5193, 0.265, 0.1264, 0.126]",True
+Sufficient h for any l (Corollary 'no chunking needed'),always certifies,0 failures,True

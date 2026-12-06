@@ -1,0 +1,102 @@
+{
+  "cases": {
+    "deadbeat_linear_0.59": [
+      "deadbeat",
+      false,
+      0.59
+    ],
+    "deadbeat_linear_0.62": [
+      "deadbeat",
+      false,
+      0.62
+    ],
+    "deadbeat_linear_1.0": [
+      "deadbeat",
+      false,
+      1.0
+    ],
+    "deadbeat_sine_0.59": [
+      "deadbeat",
+      true,
+      0.59
+    ],
+    "deadbeat_sine_0.62": [
+      "deadbeat",
+      true,
+      0.62
+    ],
+    "deadbeat_sine_1.0": [
+      "deadbeat",
+      true,
+      1.0
+    ],
+    "alternating_linear_0.59": [
+      "alternating",
+      false,
+      0.59
+    ],
+    "alternating_linear_0.62": [
+      "alternating",
+      false,
+      0.62
+    ],
+    "alternating_linear_1.0": [
+      "alternating",
+      false,
+      1.0
+    ],
+    "alternating_sine_0.59": [
+      "alternating",
+      true,
+      0.59
+    ],
+    "alternating_sine_0.62": [
+      "alternating",
+      true,
+      0.62
+    ],
+    "alternating_sine_1.0": [
+      "alternating",
+      true,
+      1.0
+    ]
+  },
+  "experts": {
+    "deadbeat": null,
+    "alternating": -0.9
+  },
+  "dimensions": [
+    2,
+    4,
+    8,
+    16
+  ],
+  "seeds": [
+    1118,
+    1119,
+    1120,
+    1121,
+    1122
+  ],
+  "probes": {
+    "probe": 0.05,
+    "noiseless": 0.0
+  },
+  "executions": [
+    1,
+    2,
+    3,
+    4,
+    8,
+    16
+  ],
+  "warmup": 79,
+  "pulse": 0.02,
+  "test_starts": 40,
+  "scored_actions": 200,
+  "trajectories": 128,
+  "training_actions": 100,
+  "prediction_horizon": 16,
+  "ridge": 1e-06,
+  "alpha": 0.5
+}

@@ -1,0 +1,62 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex,longtable}
+\ifPDFTeX\usepackage{times}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Final Report}
+\jmlrworkshop{ESE 6180 Final Report}
+\title[Two Systems, One Learner Design]{Expert Tracking on Both Sides of the Theorem Condition}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\graphicspath{{results/two_systems/}}
+\begin{document}
+\maketitle
+\section{Two systems with the same learner design}
+We compare two linear two-state systems that differ only in the coupling \(a\):
+\[
+ x_{t+1}=\begin{bmatrix}0.5&a\\a&0.5\end{bmatrix}x_t+
+ \begin{bmatrix}0\\1\end{bmatrix}u_t,\qquad y_t=x_{1,t}.
+\]
+We use \(a=0.05\) for the weaker-coupling system and \(a=0.35\) for the stronger-coupling system. Both use the same full-state expert \(u^\star=-0.2x_2\). Each system gets a model and feedback gain fitted on its own trajectories, with identical initial draws and input probes across the two systems. At the common reference setting, \(h=2\) readings and \(\ell=1\) action per plan, the fitted controllers give
+\[
+ \Lambda_{1/2}(2,1)\approx
+ \begin{cases}
+ 0.774 & \text{weaker coupling, condition passes},\\
+ 2.563 & \text{stronger coupling, condition fails}.
+ \end{cases}
+\]
+The value of \(\Lambda\) belongs to a fitted planner at a given context and execution length. We compare the systems at the same settings to establish this split, then recompute \(\Lambda\) as we vary context and actions executed.
+
+\paragraph{Training.}
+As in the midterm recovery-data protocol, use five seeds, 128 trajectories of 100 actions per seed, and Gaussian input probes with standard deviation 0.05. The training label is the clean expert command. We fit a scalar feedback gain from the expert labels and fit the two simulator coefficients from the state transitions, accounting for the actual applied action. The trajectories provide full states during training. At evaluation, the learner sees only \(x_1\). It uses the known two-reading reconstruction rule to recover the oldest state, forecasts in its fitted model under the fitted gain, and predicts 16 commands. The midterm used a direct action regressor. Here we use a model-based action predictor so the theorem's reconstruction and contraction conditions can be checked for the controller we actually deploy.
+
+\paragraph{Testing.}
+Both systems start from the same 40 visible-state draws and use the same signed hidden-state perturbations. The expert first fills the history buffer. We then perturb \(x_2\) once and deploy the learner for 200 actions. We compare it with the expert started from the same perturbed state. We score mean squared full-state tracking error over time and starts, and average the plotted scores over five fitted seeds. Dividing by the matched zero-action error gives a reference of one. Values below one mean the learner beats zero action. We also compute the exact linear boundary stability rate for every fit and setting.
+
+\clearpage
+\section{Vary context with one action per plan}
+\begin{center}
+\includegraphics[width=\linewidth]{context.pdf}
+\end{center}
+\noindent\textbf{Figure 1. Expert tracking as the learner gets more readings.} A filled marker means \(\Lambda_{1/2}<1\). An open marker means the sufficient condition fails. The dashed line marks zero-action tracking error. The learner replans after every action throughout this comparison.
+
+The weaker-coupling learner passes the certificate with two readings and already tracks better than zero action, with a relative error of 0.646. Its error approaches the zero-action baseline as the forecast begins farther back. The stronger-coupling learner fails the certificate with two readings but is already stable. Its relative error is 0.115 at that context. It first passes the certificate at context 14. The relative tracking error changes from 0.394 at context 13 to 0.396 at context 14.
+
+The stronger system is stable on both sides of the threshold. The theorem certifies decay at a specified rate, while the tracking score measures closeness to the expert. The longer forecast attenuates the effect of the perturbation on the next plan, and can also make the learner slow to reproduce the expert's corrective action.
+
+\clearpage
+\section{Vary actions executed with the learner and context held fixed}
+\begin{center}
+\includegraphics[width=\linewidth]{execution.pdf}
+\end{center}
+\noindent\textbf{Figure 2. Expert tracking as the learner commits to more actions.} Each curve holds context and the fitted 16-action predictor fixed. Context two gives opposite certificate outcomes across systems. Context 16 is a shared certified setting. Each marker shows whether the theorem condition passes for that execution length.
+
+At context two, executing one action tracks better than executing 16 in both systems. The relative error goes from 0.646 to about 1.000 in the weaker system, and from 0.115 to 0.396 in the stronger system. At context 16, changing the execution length makes little difference to tracking. The old-state forecast already limits how strongly fresh observations change the commands.
+
+\paragraph{What the experiment establishes.}
+All 310 fitted settings are stable by the boundary calculation, including the 80 that fail the sufficient condition. For the 230 certified settings, a separate equilibrium test that adds 0.02 to one applied action stayed within the predicted pointwise bound for all 200 actions. These two systems show that passing the theorem condition provides a guarantee without necessarily improving expert tracking. They do not exhibit a short-context stability failure that a chunk fixes. Instead, the midterm-style execution sweep shows where replanning after one action improves a learned controller's tracking, including in an uncertified setting.
+
+\end{document}

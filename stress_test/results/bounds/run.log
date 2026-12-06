@@ -1,0 +1,37 @@
+audit 8.71383786201477
+  main_bounds system 0: 36 settings, 11s
+  main_bounds system 10: 522 settings, 25s
+  main_bounds system 20: 993 settings, 36s
+  main_bounds system 30: 1479 settings, 52s
+  main_bounds system 40: 1947 settings, 65s
+  main_bounds system 50: 2415 settings, 81s
+  main_bounds system 60: 2916 settings, 98s
+  main_bounds system 70: 3387 settings, 112s
+  main_bounds system 80: 3927 settings, 130s
+  main_bounds system 90: 4467 settings, 143s
+  main_bounds system 100: 5007 settings, 157s
+  main_bounds system 110: 5439 settings, 170s
+  main_bounds system 120: 5916 settings, 187s
+  main_bounds system 130: 6378 settings, 205s
+  main_bounds system 140: 6864 settings, 216s
+main 227.3604118824005
+nonaligned 352.7351438999176
+model 456.48003792762756
+nonlinear 484.4797246456146
+conservatism 507.702675819397
+hard_example pass done
+hard_example pass done
+hard_example fail done
+hard_example fail done
+{
+  "audit_claims": 13,
+  "audit_failures": [
+    "'Certifying some rate needs only h > 41' (illustration paragraph)"
+  ],
+  "main_settings": 7332,
+  "nonaligned_settings": 1680,
+  "model_settings": 7824,
+  "nonlinear_settings": 238,
+  "conservatism_systems": 200,
+  "seconds": 515.8671569824219
+}

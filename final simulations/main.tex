@@ -1,0 +1,119 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex,longtable}
+\ifPDFTeX\usepackage{times}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Final Report}
+\jmlrworkshop{ESE 6180 Final Report}
+\title[When History Removes the Need for Chunks]{When Does History Remove the Need for Action Chunks?}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\graphicspath{{results/}}
+\begin{document}
+\maketitle
+\begin{abstract}
+We test whether the same fitted controller can require an action chunk at short context and replan after every action at longer context. The experiment covers five state dimensions, two plant variants, and two sensors. We report the full saved rollout results, including the cases where the scalar sensor already supports one-action replanning at its first usable context, along with expert and zero-action baselines. We analyze disturbance decay, theorem certification, and expert tracking as distinct outcomes.
+\end{abstract}
+
+\section{Question and test input}
+We vary context \(h\), the number of sensor readings used to make a plan, and execution length \(\ell\), the number of planned actions applied before replanning. Each comparison holds the fitted controller fixed. Two copies share the same initial history. One receives the planned command, and the other receives the planned command plus \(\delta_t\), where
+\[
+ x_{t+1}=F_\phi(x_t)+e_n(u_t+\delta_t),\qquad
+ \delta_0=0.02,\quad \delta_t=0\quad(t\ge1).
+\]
+Here \(e_n\) adds the input to the last coordinate only. Both controllers make their own plans after deployment. We measure their state distance after each step. To assess imitation separately, we compare a perturbed run with the full-state expert receiving the same extra input.
+
+\section{Plant, data, and prediction model}
+With \(n\in\{2,4,8,16,32\}\) and \(a=\sqrt{0.1}\), the plant is
+\begin{align}
+ x_{i,t+1}&=0.5x_{i,t}+a x_{i+1,t}, &&i<n,\\
+ x_{n,t+1}&=0.5x_{n,t}+a\phi(x_{1,t})+u_t .
+\end{align}
+The linear plant uses \(\phi(s)=s\). The sine plant uses \(\phi(s)=\sin(\sqrt{10}s)/\sqrt{10}\). We cross each plant with two sensors. The expanding sensor reads the first \(n-1\) coordinates, and the scalar sensor reads only \(x_1\). Both hide the coordinate that the command directly affects.
+
+\paragraph{Training.}
+For each plant and dimension, use five training seeds with 128 trajectories of 100 actions per seed. Each trajectory starts with \(x_1\) drawn uniformly from \([-1,1]\) and the other coordinates zero. The full-state teacher's clean command is \(-1.2x_n\). Following the recovery-data idea from the midterm, we add an independent Gaussian probe of standard deviation 0.05 to the applied command during data collection. We fit a scalar gain \(g\) by ridge regression from the privileged training coordinate \(x_n\) to the clean teacher command, with penalty \(10^{-6}\). This fit recovers a gain close to \(-1.2\). We reuse the fit for every history and chunk length. Deployment uses only sensor readings.
+
+\paragraph{What a planning call does.}
+At time \(b\) the buffer contains \(h\) readings. The controller reconstructs the hidden coordinate at the oldest time \(s=b-h+1\). The expanding sensor needs two readings because \(x_{n-1,s+1}-0.5x_{n-1,s}=a x_{n,s}\). The scalar sensor uses the same difference rule repeatedly. For example, four readings of \(x_1\) give three values of \(x_2\), then two of \(x_3\), then one of \(x_4\). In general it needs \(n\) consecutive readings.
+
+The prediction model is supplied and deliberately mismatched. Its update is \(\widehat f(x,u)=-0.8x+e_n(u+1.2x_n)\), where \(e_n\) puts a scalar into the last coordinate. Under the fitted gain, the hidden-coordinate multiplier is \(p=-0.8+1.2+g\approx-0.8\). The action at offset \(k\) of a plan is
+\[
+ u_{b+k}=g\,p^{h-1+k}x_{n,s},\qquad k=0,\ldots,\ell-1.
+\]
+The controller applies these \(\ell\) actions before making another plan. With two readings, the simulator takes one step before the first command. That step flips the sign of the hidden coordinate, so the negative expert gain can produce a command that reinforces the disturbance on the true plant. More history makes the forecast start farther in the past and gives it more steps to shrink. The mismatch puts the controller in a setting where there is a real stability cost to short-history replanning.
+
+\paragraph{The first commands after the disturbance.}
+Number actions starting at zero. The extra input adds \(0.02\) into \(x_{2,1}\). With two readings, the planning call at action two can recover that value. The simulator forecasts one step, giving \(-0.8(0.02)=-0.016\). The learned gain multiplies it by about \(-1.2\), so the command is \(+0.0192\). Both short-history controllers send that command. At action three they differ. The one-action controller checks again and sends approximately \(+0.0096\). The two-action controller sends the command already in its plan, \(-0.01536\), because its forecast took another sign-flipping step.
+
+With seven readings, the first plan that uses the perturbed state comes at action seven. Its forecast takes six steps, and its command attributable to the disturbance is \(-1.2(-0.8)^6(0.02)\approx-0.00629\). This example shows what the history changes. It delays when the disturbance can enter a fresh plan and reduces the size of its contribution to that plan. The result depends on the dynamics of the forecast, including its sign.
+
+\section{How we decide whether a chunk is needed}
+We search histories 2 through 48 and chunk lengths 1 through 100. For each setting, the boundary matrix advances the current state and the stored hidden states by one full chunk. Its spectral radius, raised to the power \(1/\ell\), gives a per-action rate. A rate below one establishes exponential stability in the linear plant and local exponential stability at zero in the sine plant, whose Jacobian at zero is the same. We report the shortest chunk that passes this test. Histories shorter than the sensor's reconstruction requirement are unavailable.
+
+We check the predicted transitions by applying one pulse of magnitude 0.02 at the first action and following the difference between the two trajectories for 200 actions. The two copies start with the same history. We test both the zero equilibrium and a shared expert warm-up with a fixed starting time across histories. The rollouts use 65-digit arithmetic to isolate the noiseless mechanism from rounding in scalar reconstruction.
+
+\paragraph{The theorem's prediction.}
+The true plant at fixed input contracts with bound \(0.5+a\). The simulator under the fitted policy has contraction bound \(\max(0.8,|p|)\). Let \(\rho\) be the larger of these two numbers, \(q=\sqrt{\rho}\), and \(L=|g|\). At the fixed choice \(\alpha=1/2\), the delay-aware theorem certifies the setting when
+\[
+ \Lambda(h,\ell)=\frac{L}{\rho}\sum_{j\ge1}
+ \min\{\ell,\max\{0,j\ell-h+1\}\}\,q^{j\ell}<1.
+\]
+The count inside the sum says how many actions from an earlier chunk could have reached the state being reconstructed. Increasing history can remove recent chunks from that feedback path. In a certified setting, the theorem bounds the state difference at action \(t\) by \(\bar C\,0.02\,q^{t-1}\), where \(\bar C\) is the theorem's prefactor. The test asks for a uniform bound at a specified decay rate, so a controller can be stable at a history the theorem does not certify.
+
+\section{Results and analysis}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{writeup_pulse.pdf}
+\caption{Two-state linear example with the same fit and input disturbance. The left panel shows the first 25 actions under three planning settings. The dotted line is the initial state distance of 0.02. The right panel shows the full measured response and theorem envelope at context 27 with one action per plan.}
+\label{fig:example}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{all_case_responses.pdf}
+\caption{Every saved equilibrium rollout, including the expert and zero-action controls. Each marker is the distance at action 200 divided by 0.02, the distance immediately after the extra input. Values below the dashed line mean the copies ended closer together. The horizontal offsets separate tests at the same dimension. Several results overlap.}
+\label{fig:endpoints}
+\end{figure}
+
+\paragraph{Context can substitute for executing a longer chunk.}
+Fourteen model--sensor combinations had a usable short context where the boundary calculation predicts instability for one action and stability for two. In all fourteen equilibrium rollouts, the state distance grew from 0.02 to at least 255 with one-action replanning at that short context. Keeping the context fixed and executing two actions reduced the final distance below \(8.15\times10^{-6}\) in every case. Keeping one-action replanning and increasing context instead reduced it below \(1.92\times10^{-6}\). These are two interventions on the same fitted controller. One delays the next planning call. The other begins each forecast farther back and reduces the contribution from its reconstructed state. Both can interrupt the feedback that reinforces the disturbance. Across the observed dimensions and sensors, the larger context is sufficient for stable one-action control where the short context was insufficient.
+
+\paragraph{Sufficient context differs from a monotone improvement.}
+In the two-state example, three readings already allow one-action stability, but four and six readings still need a chunk. Every tested history from seven onward supports one action. The simulator's negative multiplier means that adding a step to the forecast changes its sign as well as attenuating its magnitude. The observation is an eventual threshold on this grid. It gives no reason to expect each additional reading to improve stability at short context.
+
+\paragraph{The scalar sensor changes which tests are possible.}
+The expanding sensor provides enough information after two readings, so we observe the short-context transition at all five dimensions. At 8, 16, and 32 states, the scalar sensor first permits a plan with 8, 16, and 32 readings, respectively. At those first usable settings, one action per plan is already stable. Those six runs, covering two plant variants at three dimensions, all end with state distance below \(1.08\times10^{-8}\). There is no usable short-context instability to compare them against. The scalar results establish that one action suffices once reconstruction becomes possible in those cases. They provide no measurement of how the controller would behave with a state that it cannot yet reconstruct.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{thresholds.pdf}
+\caption{Shortest stable and certified chunks across the full context search. Solid curves use the boundary stability calculation. Dashed curves use the theorem at its fixed decay rate. Scalar-sensor curves start at the first context that permits reconstruction. The results agree across all five fitted seeds and both plant variants.}
+\label{fig:grid}
+\end{figure}
+
+\paragraph{The theorem gives a sufficient guarantee with a measurable gap.}
+For the two-state linear plant at context two, the boundary calculation finds stability with two actions per plan and the theorem first certifies 41. At one action per plan, the boundary calculation finds persistent stability from context seven and the theorem first certifies context 27. The theorem asks for a uniform decay rate and bounds feedback using worst-case gains. It does not credit cancellations between commands of alternating sign. At the 20 first-certified one-action settings, all measured distances stayed below their pointwise envelopes. The largest error-to-bound ratio was 0.409. Two additional first-feasible scalar cases at 32 states coincide with their certified settings and also pass. The bounds agree with the measured runs. The gap matters when using the certificate to choose a deployment context.
+
+\paragraph{Stable replanning does not guarantee expert imitation.}
+At equilibrium, none of the 14 stable two-action cases at short context or the 14 longer-context one-action cases beats zero action on tracking MSE. The stable seven-reading, one-action two-state linear run gives \(6.11\times10^{-6}\) against \(5.35\times10^{-6}\) for zero action. With the common warm start, 14 of 20 certified cases have lower tracking MSE than zero action, while the 14 longer-context transition cases still do not beat it. The true plant already contracts under zero input, and the prescribed simulator can forecast a command different from the expert's despite an accurate gain fit. The result gives evidence for replacing chunks with sufficient context to achieve stability in this architecture. It gives weaker evidence for replacing chunks to improve expert tracking. The experiment also uses noiseless, high-precision reconstruction and a deliberately selected model mismatch. Those design choices matter for interpreting the result.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{tracking_vs_zero.pdf}
+\caption{Every saved fitted-controller tracking result relative to its matched zero-action baseline. Each point is the full-state tracking MSE divided by the baseline MSE for the same plant and start. Below one means better expert tracking. Short, 1 and Short, 2 use the same context and differ only in actions executed. Longer, 1 uses more context and one action. The full-state expert defines the reference trajectory.}
+\label{fig:tracking}
+\end{figure}
+
+\section{Complete recorded results}
+The appendix lists every saved rollout case at seed 1118 across the five dimensions, two plant variants, and both sensors, including expert and zero-action baselines. Rate is the per-action spectral rate of the chunk-boundary map, evaluated at zero for the sine plant. \(\Lambda\) is the theorem's certificate gain. Error/bound is the largest measured-to-certified error ratio over the equilibrium rollout. Blank diagnostics are marked with a dash. The baseline controllers do not use a history-based forecast, so their listed \(h,\ell\) identify the matching comparison. State distances and tracking MSE use the full state. Tracking MSE is the time average of squared distance to the expert.
+
+The accompanying results directory contains the unrounded 108 rollout records, 21,600 time-step records, all 4,700 context records across five training seeds, and all 50 fitted gains. Each context record gives the shortest stable and shortest certified chunk, or marks a context unavailable when reconstruction is impossible. The threshold grid and the rollout records answer different questions: the former searches the settings, and the latter stores the trajectories run at the selected cases.
+
+\clearpage
+\input{result_tables.tex}
+\end{document}

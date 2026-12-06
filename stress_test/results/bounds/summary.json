@@ -1,0 +1,12 @@
+{
+  "audit_claims": 13,
+  "audit_failures": [
+    "'Certifying some rate needs only h > 41' (illustration paragraph)"
+  ],
+  "main_settings": 7332,
+  "nonaligned_settings": 1680,
+  "model_settings": 7824,
+  "nonlinear_settings": 238,
+  "conservatism_systems": 200,
+  "seconds": 515.8671569824219
+}

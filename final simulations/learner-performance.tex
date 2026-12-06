@@ -1,0 +1,56 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex,longtable}
+\ifPDFTeX\usepackage{times}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Final Report}
+\jmlrworkshop{ESE 6180 Final Report}
+\title[Learner Performance]{Does the Learner Track the Expert When It Replans Every Step?}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\graphicspath{{results/}}
+\begin{document}
+\maketitle
+\section{What the learner is scored on}
+The score in this report is how closely the learner follows the full-state expert. Start both from the same history, give them the same initial disturbance, and let each choose its own commands. Average their squared full-state distance over 200 actions. A lower score means better imitation. We also run a controller that always applies zero action, because this plant can settle even when the learner provides little useful correction. The charts divide the learner's error by the zero-action error. Below one means the learner beats zero action.
+
+\section{Direct learner: does taking fewer actions improve tracking?}
+\begin{center}
+\includegraphics[width=.77\linewidth]{direct_learner_expert.pdf}
+\end{center}
+\noindent\textbf{Figure 1. Expert tracking by the direct action predictor.} The learner is trained by ridge regression to predict the next 16 expert commands from sensor readings and past applied commands. At context \(h=n\), we use the same fitted predictor and vary how many commands it applies before replanning. These are the recovery-data fits with single-coordinate test departures from the Pitfalls-style sweep. Each point averages five training seeds. The dashed line marks zero-action performance.
+
+One-action execution with the expanding sensor beats 16-action execution in all ten plant--dimension combinations at this context. With the scalar sensor and 32 states, the error stays near the zero-action baseline across execution lengths. That sensor sees only \(x_1\), so the disturbance to \(x_n\) takes many steps to become visible. The direct predictor uses the available history as regression input. Its contraction and stale-state structure have not been established, so its runs have no theorem label.
+
+\clearpage
+\section{A learned planner we can check against the theorem}
+Here we fit both the action rule and a prediction model from noisy expert trajectories. We fit the feedback gain to the clean expert labels \(u^\star=-0.2x_n\). We also fit the simulator's diagonal and neighbor coefficients to the observed state transitions and actual applied actions, using the known cyclic wiring and linear or sine feature. Training has full-state data. Deployment uses only sensor readings and a supplied rule that reconstructs the oldest state. We then forecast in the fitted simulator under the fitted gain to generate each action in the plan.
+
+The theorem checks this architecture because we can bound the true plant's and fitted simulator's contraction. For fitted diagonal \(d\), coupling \(c\), and policy gain \(g\), the simulator's bound under feedback is \(\max(|d|,|d+g|)+|c|\). We use the larger of this and the true plant's bound, and use \(|g|\) for the policy Lipschitz constant. A run is certified when the theorem's delay gain \(\Lambda(h,\ell)\) is less than one. Both groups use valid reconstruction. A failed condition means the theorem does not supply a bound at that setting.
+
+\begin{center}
+\includegraphics[width=.84\linewidth]{learned_planner_certificate_tracking.pdf}
+\end{center}
+\noindent\textbf{Figure 2. One-action learner performance with and without a certificate.} Each dot is one fitted planner deployed against the expert, with either a zero equilibrium or shared warm starting history. Both plants and all five seeds are included. For each fit we test the minimum usable context and the contexts immediately around the first one-action certificate, where feasible. Red means \(\Lambda\ge1\), blue means \(\Lambda<1\). The dashed line is zero-action performance. The plotted test adds 0.02 to the first applied command of both the learner and its expert reference.
+
+\paragraph{What the comparison says.}
+There are 200 certified and 320 uncertified one-action runs. In the 160 matched comparisons immediately below and above the first certified context, crossing the threshold increases tracking MSE in every pair. All 320 uncertified one-action runs still end closer to their nominal copy than they started. The certificate verifies a bound on the response to the extra input. Tracking asks whether the learner produces a trajectory close to the expert's. A forecast from farther back can make the response less sensitive and still miss a correction the expert makes from its current state.
+
+\clearpage
+\section{Does executing a certified chunk improve imitation?}
+\begin{center}
+\includegraphics[width=\linewidth]{learned_planner_chunk_tracking.pdf}
+\end{center}
+\noindent\textbf{Figure 3. Same minimum context, same fit, different number of actions.} A gray line connects two runs with the same fitted planner, plant, sensor, initial history, and input disturbance. The red endpoint replans after one action and fails the theorem condition. The blue endpoint executes the shortest certified chunk at that context. The dashed line is zero-action tracking error. Settings already certified for one action at minimum context are omitted from this paired comparison.
+
+At fixed context, switching to the first certified chunk increased tracking MSE in all 80 equilibrium comparisons. It improved tracking in 10 of 80 warm-start comparisons. The certified chunk can postpone useful corrections, particularly when the expert would respond to new readings before the chunk ends.
+
+\paragraph{What we verified.}
+Across 680 learned-planner runs, 360 satisfied the theorem condition. Each of those 360 responses stayed below the predicted bound at every scored step. The largest measured-to-bound ratio was 0.9015. Passing the certificate is useful when we need a guarantee on disturbance amplification. Expert tracking still has to be measured directly. In this fitted-model experiment, neither crossing the context threshold nor using the certified chunk improved imitation consistently.
+
+The earlier mismatched-simulator stress test shows that context can replace chunks for stability when short-context replanning is actually unstable. The data-trained controllers here answer a different question. They show how the direct action predictor performs and how a fitted planner tracks the expert on either side of the sufficient condition.
+
+\end{document}

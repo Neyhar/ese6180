@@ -1,0 +1,254 @@
+<title>Stale-State Roll-Forward Stress Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: a single reading column (~70ch) with wide figure plates breaking out; a sticky in-page nav on wide screens. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #18202b; --muted: #5a6474; --line: #dde2ea;
+  --accent: #1d5fa8; --accent-soft: #e4eef9; --good: #1e7a4d; --bad: #b3341f; --warn: #9a6a00;
+  --plate: #ffffff;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f141b; --surface: #161d27; --fg: #e4e9f0; --muted: #9aa6b6; --line: #2a3442;
+  --accent: #79b0ee; --accent-soft: #1b2c42; --good: #5cc28f; --bad: #f08a74; --warn: #e0b14d; --plate: #f3f5f8; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f141b; --surface: #161d27; --fg: #e4e9f0; --muted: #9aa6b6; --line: #2a3442;
+  --accent: #79b0ee; --accent-soft: #1b2c42; --good: #5cc28f; --bad: #f08a74; --warn: #e0b14d; --plate: #f3f5f8; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); margin: 0 }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 2.5rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.col { max-width: 72ch }
+header .eyebrow { font: 500 .78rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent) }
+h1 { font: 600 clamp(1.9rem, 4.5vw, 2.8rem)/1.12 var(--display); margin: .6rem 0 1rem; text-wrap: balance }
+h2 { font: 600 1.55rem/1.2 var(--display); margin: 3rem 0 .8rem; text-wrap: balance }
+h3 { font: 600 1.05rem/1.3 var(--body); margin: 1.8rem 0 .4rem }
+p { margin: .6rem 0 }
+.lede { font-size: 1.1rem; color: var(--muted) }
+code, .mono { font-family: var(--mono); font-size: .9em }
+.verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 1.8rem 0 }
+.verdict { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0 }
+.verdict .tag { font: 600 .72rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; display: inline-block }
+.tag.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent) }
+.tag.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent) }
+.tag.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent) }
+.verdict b { display: block; margin: .55rem 0 .25rem; font-weight: 600 }
+.verdict span { color: var(--muted); font-size: .93rem }
+figure { margin: 1.6rem 0 }
+figure .plate { background: var(--plate); border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow-x: auto }
+figure img { display: block; width: 100%; min-width: 640px; height: auto }
+figcaption { color: var(--muted); font-size: .9rem; margin-top: .55rem; max-width: 80ch }
+.tablewrap { overflow-x: auto; margin: 1rem 0 }
+table { border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; min-width: 560px }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 .74rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+td.num { font-family: var(--mono) }
+.explorer { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 1.4rem 0 }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end }
+.controls label { display: grid; gap: 4px; font: 500 .74rem/1 var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+select { font: 400 .92rem var(--body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0 }
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px }
+.chart { min-width: 0 }
+.chart h4 { margin: 0 0 4px; font: 600 .9rem var(--body) }
+.chart svg { width: 100%; height: auto; display: block }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: .82rem var(--mono); color: var(--muted); margin-top: 8px }
+.legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px }
+.readout { margin-top: 10px; font-size: .93rem; color: var(--fg); background: var(--accent-soft); border-radius: 6px; padding: 8px 12px }
+.note { font-size: .88rem; color: var(--muted) }
+footer { margin-top: 3.5rem; border-top: 1px solid var(--line); padding-top: 1rem; color: var(--muted); font-size: .88rem }
+ul { padding-left: 1.2rem } li { margin: .3rem 0 }
+@media (prefers-reduced-motion: no-preference) { .chart path { transition: d .2s } }
+</style>
+
+<div class="wrap">
+<header class="col">
+  <div class="eyebrow">ESE 6180 · project report · Nov 27, 2026</div>
+  <h1>Do the stale-state roll-forward certificates hold, and when is an action chunk necessary?</h1>
+  <p class="lede">We stress-tested every theorem in the project note with exact worst-case calculations and adversarial trials. We then looked for the missing piece of evidence: a short context where replanning after every action fails, a longer chunk fixes it, and more context fixes it again with one action.</p>
+</header>
+
+<section class="verdicts" aria-label="Main findings">
+  <div class="verdict"><span class="tag good">Held</span><b>No bound was ever exceeded</b><span>Out of 7,332 + 7,824 certified linear settings (exact worst case), 238 nonlinear settings and the reconstruction and trajectory checks, none went over its bound.</span></div>
+  <div class="verdict"><span class="tag warn">Minor</span><b>One off-by-one in the note</b><span>Some rate is already certified at h = 41, not only for h &gt; 41. The other 13 printed numbers reproduce exactly.</span></div>
+  <div class="verdict"><span class="tag warn">Conservative</span><b>Certificates arrive 3–8× late</b><span>Median context needed: 3 for exact one-action stability, 25 for Λ<sub>1/2</sub>, 12 for Λ″.</span></div>
+  <div class="verdict"><span class="tag bad">Gap found</span><b>A chunk is sometimes necessary</b><span>With a sign-alternating expert, the theorem's planner diverges at (n, 1). (n, 2) is stable, and so is one action from h ≈ 13 on.</span></div>
+</section>
+
+<nav class="col note">Sections: <a href="#bounds">Do the certificates hold?</a> · <a href="#gap">When is a chunk necessary?</a> · <a href="#explore">Explore the sweep</a> · <a href="#hard">Hard example</a> · <a href="#earlier">Earlier experiments</a> · <a href="#limits">What is and isn't supported</a></nav>
+
+<section id="bounds">
+<div class="col">
+<h2>Do the certificates hold?</h2>
+<p>For a linear loop, the response to an impulse is linear in its direction, so the worst response over all directions is a matrix norm. We computed it exactly, at every phase within a chunk and over every initial window. The earlier experiments applied a single 0.02 pulse to x<sub>1</sub> at a chunk start.</p>
+</div>
+<div class="tablewrap"><table>
+<thead><tr><th>Result in the note</th><th>Certified settings</th><th>Largest ratio after step 1</th><th>Violations</th></tr></thead>
+<tbody>
+<tr><td>Delay-aware theorem, Λ<sub>α</sub> (random loops: non-normal, mismatched, B ≠ I)</td><td class="num">7,332</td><td class="num">0.791</td><td class="num">0</td></tr>
+<tr><td>Same, starting mid-chunk (a gap the note leaves open)</td><td class="num">1,680</td><td class="num">≤ 0.731</td><td class="num">0</td></tr>
+<tr><td>Model-matched theorem, Λ″ (M<sub>x</sub>, M<sub>u</sub> ≥ 0)</td><td class="num">7,824</td><td class="num">0.986</td><td class="num">0</td></tr>
+<tr><td>Nonlinear model-matched, Λ<sub>loc</sub> (tanh remainders, 40 adversarial trials each)</td><td class="num">238</td><td class="num">0.907</td><td class="num">0</td></tr>
+<tr><td>Hard-example fitted planner, exact worst case</td><td class="num">94</td><td class="num">0.885</td><td class="num">0</td></tr>
+<tr><td>Trajectory-error corollary (40 test starts)</td><td class="num">8</td><td class="num">0.070</td><td class="num">0</td></tr>
+<tr><td>Bounded reconstruction errors (sensor noise up to 10<sup>−2</sup>)</td><td class="num">24</td><td class="num">0.004</td><td class="num">0</td></tr>
+</tbody></table></div>
+<p class="col note">At the first step after an impulse the ratio reaches 0.9998 when Λ is small. The bound is nearly exact there by construction (response ‖Be‖, bound C̄ ≥ C), which is tight but not a violation.</p>
+<figure><div class="plate"><img src="figures/bound_ratios.png" alt="Three panels of worst-case response divided by bound. All points lie below one."></div>
+<figcaption><strong>Every point lies under the dashed line at one.</strong> Left: exact worst case against the certificate value. Middle: the same ratio after the first step, where the model-matched bound is far tighter. Right: the nonlinear theorem under random adversarial trials.</figcaption></figure>
+<figure><div class="plate"><img src="figures/conservatism.png" alt="Certified context against exact stability context, all on or above the diagonal; certified rate always slower than exact rate."></div>
+<figcaption><strong>Safe but late.</strong> No certificate ever passed where the loop was unstable. The certified context is a median 3–8 times the exact threshold, with a worst factor of 163. The best certified rate is always slower than the exact rate.</figcaption></figure>
+</section>
+
+<section id="gap">
+<div class="col">
+<h2>When is a chunk necessary?</h2>
+<h3>The existing hard example cannot show it</h3>
+<p>Its expert closes the loop at F = diag(0, …, 0, 0.75), so every hidden coordinate leaves the rolled-forward state after one step and staleness costs nothing. With a perfect model, the loop's per-action spectral radius is 0.75–0.76 at every context and chunk length. A failing Λ<sub>1/2</sub>(40, 1) there is conservatism, not a stability problem.</p>
+<h3>A sign-alternating expert produces the gap</h3>
+<p>Same plant pair, sensor, training data and test starts; only the expert's closed loop changes, to F = −0.9 I. The theorem's fitted planner then shows the full pattern. The theorem certifies one action only from h = 69, or from h = 28 for some rate, against an exact transition near 13.</p>
+</div>
+<div class="tablewrap"><table>
+<thead><tr><th>States</th><th>Short context, 1 action</th><th>Same context, chunk</th><th>Longer context, 1 action</th><th>Zero action</th></tr></thead>
+<tbody>
+<tr><td class="num">2</td><td class="num">(2,1): 1.5e63 · ρ 1.51</td><td class="num">(2,2): 8.3e-7 · ρ 0.96</td><td class="num">(40,1): 3.3e-8 · ρ 0.94</td><td class="num">7.4e-3</td></tr>
+<tr><td class="num">4</td><td class="num">(4,1): 1.5e26 · ρ 1.22</td><td class="num">(4,3): 2.9e-7 · ρ 0.98</td><td class="num">(16,1): 5.8e-8 · ρ 0.99</td><td class="num">7.3e-3</td></tr>
+<tr><td class="num">8</td><td class="num">(8,1): 5.2e3 · ρ 1.07</td><td class="num">(8,2): 5.0e-8 · ρ 0.98</td><td class="num">(16,1): 7.3e-8 · ρ 0.99</td><td class="num">7.3e-3</td></tr>
+</tbody></table></div>
+<p class="col note">Fitted model planner, s = 0.62, linear, probe training. Entries give (h, ℓ), the median expert-tracking MSE over 5 seeds and 40 starts, and the largest spectral radius over seeds. At 16 states the shortest usable context, 16, is already past the transition.</p>
+<figure><div class="plate"><img src="figures/pulse_cells.png" alt="Distance between pulsed and nominal copies over time for three planning settings of each learner."></div>
+<figcaption><strong>The three cells over time.</strong> Left: the fitted planner at 4 states, where (4,1) diverges, (4,3) decays and (16,1) decays. Right: the midterm direct learner on the unscaled plant at 8 states over 600 actions, where (7,1) grows, (7,16) decays slowly and (8,1) decays fast.</figcaption></figure>
+<div class="col"><h3>The midterm direct learner</h3>
+<p>On the scaled plants the direct learner never failed: it regresses on fresh readings rather than rolling a stale state forward. On the original unscaled plant (s = 1) it shows the gap in every dimension and for both experts. Below h = n one action is unstable, a chunk of 3–16 actions usually recovers it, and from h = n one action tracks almost exactly. At 16 states, contexts 10–15 fail for every chunk length.</p></div>
+</section>
+
+<section id="explore">
+<div class="col"><h2>Explore the sweep</h2>
+<p>Every learner, case and dimension in <code>chunk_gap/metrics.csv</code>. Spectral radius is the worst of five seeds; tracking MSE is the median. Points above the dashed line at one diverge.</p></div>
+<div class="explorer">
+  <div class="controls">
+    <label for="learner">Learner<select id="learner"><option value="planner">Fitted model planner</option><option value="direct">Direct learner (midterm)</option></select></label>
+    <label for="expert">Expert loop<select id="expert"><option value="alternating">Sign-alternating, F = −0.9 I</option><option value="deadbeat">Deadbeat (existing study)</option></select></label>
+    <label for="scale">Plant scale<select id="scale"><option value="0.62">s = 0.62</option><option value="0.59">s = 0.59</option><option value="1.0">s = 1 (unscaled)</option></select></label>
+    <label for="plant">Plant<select id="plant"><option value="linear">Linear</option><option value="sine">Sine, ε = 0.01</option></select></label>
+    <label for="probe">Training<select id="probe"><option value="probe">Probe, sd 0.05</option><option value="noiseless">Noiseless</option></select></label>
+    <label for="dim">States<select id="dim"><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+  </div>
+  <div class="charts">
+    <div class="chart"><h4>Per-action spectral radius</h4><svg id="rate" viewBox="0 0 460 280" role="img" aria-label="Spectral radius against context"></svg></div>
+    <div class="chart"><h4>Expert-tracking MSE</h4><svg id="mse" viewBox="0 0 460 280" role="img" aria-label="Tracking MSE against context"></svg></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="readout" id="readout">Loading the sweep…</div>
+</div>
+</section>
+
+<section id="hard">
+<div class="col"><h2>Hard example under the full theorem</h2>
+<p>We retrained the existing study's fitted planner, and our code reproduces its tracking MSE to three digits (7.37e-9 at 8 states, (40, 1)). The exact worst case over all directions, phases and windows reaches 0.885 of the bound after the first step, compared with 94.2% for the single pulse used before. Adding sensor noise shows where the construction is weak. The observability inverse has norm 1.7 at 2 states and 2.7 × 10<sup>3</sup> at 16, so reconstruction errors reach 122 at noise 10<sup>−2</sup>. The bound still holds, because a context of 40 discounts that error by ρ<sup>39</sup>.</p></div>
+<figure><div class="plate"><img src="figures/reconstruction_noise.png" alt="Reconstruction error grows with dimension; bound ratio stays far below one."></div>
+<figcaption>Hard-example planner, s = 0.59, linear, (h, ℓ) = (40, 1).</figcaption></figure>
+</section>
+
+<section id="earlier" class="col">
+<h2>Earlier experiments</h2>
+<ul>
+<li><strong>Fixed-gain stress test.</strong> A hand-set gain with a mismatched simulator, two states. (2,1) amplified a 0.02 input to 1.7e23, (2,2) decayed, (7,1) decayed, and the certificate first passed at 27. Across 580 certified rollouts there were no violations (closest 73.8%), but tracking was 14–91% worse than zero action.</li>
+<li><strong>Learner follow-ups.</strong> 360 certified fitted-planner runs all stayed in bound (largest 0.9015). Crossing the certified context increased tracking MSE in all 160 matched pairs. In the two-system comparison, Λ<sub>1/2</sub>(2,1) was 0.774 and 2.563, and both loops were already stable.</li>
+<li><strong>Scaled hard example.</strong> With four cases, the direct learner's MSE fell by four orders of magnitude up to h = n, and all 415 certified pulse runs stayed in bound.</li>
+<li><strong>Dimension and sensor study.</strong> Cyclic plants with 2–32 states and two sensors. That plant family contracts under zero action, which is why the project moved to the hard example.</li>
+</ul>
+</section>
+
+<section id="limits" class="col">
+<h2>What is and isn't supported</h2>
+<ul>
+<li>Each certificate is a valid sufficient condition on everything we built. This is exact for linear loops and randomized for nonlinear ones.</li>
+<li>Context can replace a chunk for stability. This holds for the theorem's learner trained from demonstrations, and empirically for the midterm direct learner on the unscaled plant.</li>
+<li>The certificate does not locate the transition, and it never certifies the short-context chunk that works.</li>
+<li>Certification does not imply better imitation; tracking has to be measured on its own.</li>
+<li>The sign-alternating expert is a construction chosen so that staleness can hurt. It weakens the hard pair's cross-application instability.</li>
+</ul>
+</section>
+
+<footer class="col">Source: <code>stress_test/</code> in the project repository: report PDF in <code>stress_test/report/main.pdf</code>, data in <code>stress_test/results/</code>, theorem note in <code>theory-notes/stale-state-roll-forward.tex</code>. Reproduce with <code>python3 -B stress_test/bounds.py</code>, then <code>chunk_gap.py</code> and <code>figures.py</code>.</footer>
+</div>
+
+<script>
+(() => {
+  const COLORS = { 1: "#1f77b4", 2: "#ff7f0e", 3: "#2ca02c", 4: "#d62728", 8: "#9467bd", 16: "#8c564b" };
+  const ids = ["learner", "expert", "scale", "plant", "probe", "dim"];
+  let data = null;
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  function draw(svg, xs, series, opts) {
+    const W = 460, H = 280, L = 54, R = 12, T = 12, B = 38;
+    const fg = css("--fg"), muted = css("--muted"), line = css("--line");
+    const xl = Math.log2(Math.max(1, xs[0])), xh = Math.log2(xs[xs.length - 1] || 2);
+    const X = (h) => L + (W - L - R) * (xh === xl ? 0.5 : (Math.log2(h) - xl) / (xh - xl));
+    let vals = [];
+    for (const s of series) for (const v of s.v) if (v != null && isFinite(v) && (!opts.log || v > 0)) vals.push(opts.log ? Math.log10(v) : v);
+    if (opts.extra != null) vals.push(opts.log ? Math.log10(opts.extra) : opts.extra);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (opts.log) { lo = Math.floor(lo); hi = Math.min(Math.ceil(hi), 7); } else { lo = Math.min(lo, 0.9); hi = Math.max(hi, 1.02); const pad = (hi - lo) * 0.06; lo -= pad; hi += pad; }
+    if (hi === lo) hi = lo + 1;
+    const Y = (v) => T + (H - T - B) * (1 - ((opts.log ? Math.log10(v) : v) - lo) / (hi - lo));
+    const clampY = (y) => Math.max(T, Math.min(H - B, y));
+    let s = "";
+    const ticks = [];
+    if (opts.log) { const step = Math.max(1, Math.ceil((hi - lo) / 6)); for (let e = lo; e <= hi; e += step) ticks.push(e); }
+    else { const step = (hi - lo) > 0.4 ? 0.1 : 0.05; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(2)); }
+    for (const t of ticks) {
+      const y = opts.log ? T + (H - T - B) * (1 - (t - lo) / (hi - lo)) : Y(t);
+      s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${line}" stroke-width="1"/>`;
+      s += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="${muted}" font-family="IBM Plex Mono, monospace">${opts.log ? "1e" + t : t.toFixed(2)}</text>`;
+    }
+    const xt = [1, 2, 4, 8, 16, 32, 64].filter((h) => h >= xs[0] && h <= xs[xs.length - 1]);
+    for (const h of xt) s += `<text x="${X(h)}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="${muted}" font-family="IBM Plex Mono, monospace">${h}</text>`;
+    s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" fill="${muted}">Context: past and current readings</text>`;
+    if (opts.ref != null) { const y = clampY(Y(opts.ref)); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${fg}" stroke-dasharray="5 4" stroke-width="1.2"/>`; }
+    if (opts.extra != null) { const y = clampY(Y(opts.extra)); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${muted}" stroke-dasharray="2 3" stroke-width="1.2"/><text x="${W - R}" y="${y - 4}" text-anchor="end" font-size="10.5" fill="${muted}">zero action</text>`; }
+    for (const se of series) {
+      let d = "", pts = "", pen = false;
+      se.v.forEach((v, i) => {
+        if (v == null || !isFinite(v) || (opts.log && v <= 0)) { pen = false; return; }
+        const x = X(xs[i]), y = clampY(Y(v));
+        d += (pen ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1);
+        pen = true;
+        pts += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="${se.c}"/>`;
+      });
+      s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="1.6"/>` + pts;
+    }
+    svg.innerHTML = s;
+  }
+
+  function render() {
+    if (!data) return;
+    const v = Object.fromEntries(ids.map((i) => [i, $(i).value]));
+    const key = `${v.learner}|${v.expert}_${v.plant}_${v.scale}|${v.probe}|${v.dim}`;
+    const d = data[key];
+    if (!d) { $("readout").textContent = "No saved data for this combination."; return; }
+    const ells = Object.keys(d.rate).map(Number).sort((a, b) => a - b);
+    draw($("rate"), d.h, ells.map((e) => ({ c: COLORS[e], v: d.rate[e] })), { ref: 1 });
+    draw($("mse"), d.h, ells.map((e) => ({ c: COLORS[e], v: d.mse[e].map((m) => (m == null ? 1e7 : Math.min(m, 1e7))) })), { log: true, extra: d.zero });
+    $("legend").innerHTML = "<span>Actions before replanning:</span>" + ells.map((e) => `<span><i style="background:${COLORS[e]}"></i>${e}</span>`).join("");
+    const unstable = d.h.filter((h, i) => d.rate[1][i] >= 1);
+    const fixes = unstable.filter((h) => ells.some((e) => e > 1 && d.rate[e][d.h.indexOf(h)] < 1));
+    let stableFrom = null;
+    for (let i = 0; i < d.h.length; i++) if (d.h.slice(i).every((_, j) => d.rate[1][i + j] < 1)) { stableFrom = d.h[i]; break; }
+    $("readout").textContent = unstable.length
+      ? `One action is unstable at context ${unstable.join(", ")}. A chunk of 2–16 actions stabilises ${fixes.length} of those ${unstable.length} contexts. One action is stable ${stableFrom ? "from context " + stableFrom + " on" : "at no tested context"}.`
+      : `One action is stable at every tested context (${d.h[0]}–${d.h[d.h.length - 1]}), so no chunk is needed in this setting.`;
+  }
+
+  ids.forEach((i) => $(i).addEventListener("change", render));
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  fetch("gap.json").then((r) => r.json()).then((j) => { data = j; render(); })
+    .catch(() => { $("readout").textContent = "The sweep data did not load. The figures above show the main cases."; });
+})();
+</script>

@@ -1,0 +1,15 @@
+\section{The hard-example fitted planner under the full theorem}\label{sec:hard}
+We retrained the fitted model planner of the existing four-case study with seed 1118. The scaled plant uses $s\in\{0.59,0.62\}$ and the deadbeat expert, with the same data recipe. Our chunk-gap code reproduces that study's tracking MSE to three digits, for example $7.37\times10^{-9}$ at 8 states and $(h,\ell)=(40,1)$.
+
+\paragraph{Worst case beyond the single pulse.} The earlier study pulsed $x_1$ by 0.02 at a chunk start, and its closest response reached 94.2\% of the bound. We ran the exact worst case over all directions, phases and windows at the 94 certified linear settings with $h\in\{40,48,64\}$ and $\ell\in\{1,2,4,8,16\}$. The largest ratio was 0.964 on the first step and 0.885 afterwards. At the reference setting $(h,\ell)=(40,1)$ in the $s=0.59$ case, the worst case is 0.50--0.55 of the bound for $n=2$--16.
+
+\paragraph{Trajectory-error corollary.} At $(h,\ell)=(40,1)$, $s=0.59$, linear and sine, $n=2,\dots,16$, the planner and expert share the first $h$ steps. We computed $J_{\mathrm{demo}}=\sum_t\norm{u^\star_t-\mathrm{SRF}(z^\star_t)}$ along the expert's contexts and $J_{\mathrm{traj}}=\sum_{t\le200}|\hat y_t-y^\star_t|$. The ratio $J_{\mathrm{traj}}/(L_\psi\bar C J_{\mathrm{demo}}/(1-\lambda))$ was at most 0.070 over the 40 test starts, and it shrank with $n$, reaching $10^{-4}$ at 16 states. The corollary holds with a large margin.
+
+\paragraph{Imperfect reconstruction.} We added Gaussian sensor noise to every reading the learner sees, with standard deviation $10^{-6}$, $10^{-4}$ or $10^{-2}$. We then compared the learner with the noiseless loop from the same start. The bounded-errors theorem treats the realised reconstruction errors $\epsilon_j$ as inputs. The norm of the observability inverse grows from 1.7 at 2 states to 40 at 8 and $2.7\times10^3$ at 16. At noise $10^{-2}$ the realised error therefore reaches 0.07, 1.5 and 122 respectively (Figure~\ref{fig:noise}). The pointwise bound still held everywhere, with ratio at most 0.004. The bound stays valid because the error enters only through $\hat\pi\circ F^{h-1}$ and is attenuated by $\rho^{h-1}$ at $h=40$. That attenuation does not shrink the error itself: at 16 states the reconstruction would be useless for any controller that did not discount it so heavily. This is the ``unstable estimators'' limitation the note lists.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.9\linewidth]{reconstruction_noise.pdf}
+\caption{\textbf{Reconstruction error grows with dimension, and the bound still holds.} Hard-example fitted planner, $s=0.59$, linear, $(h,\ell)=(40,1)$. Left: largest realised reconstruction error along the learner's own contexts. Right: largest ratio of state difference to the theorem's bound, with the realised errors as inputs (log scale).}
+\label{fig:noise}
+\end{figure}

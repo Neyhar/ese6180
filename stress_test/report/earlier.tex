@@ -1,0 +1,29 @@
+\section{Earlier experiments, consolidated}\label{sec:earlier}
+Each study below has its own plant, sensor and learner. We quote its numbers only for that setup. The figures are reproduced from the saved outputs listed in Appendix~\ref{app:files}.
+
+\subsection{Fixed-gain stress test: the clearest observed transition}
+A fitted scalar feedback gain was held fixed with a deliberately mismatched contracting simulator, whose nominal pole is $-0.8$ (\texttt{final simulations/run.py}). In the two-state linear pilot, $(h,\ell)=(2,1)$ amplified a 0.02 input to $1.7\times10^{23}$ after 200 actions. $(2,2)$ let it decay to $8.2\times10^{-6}$, and $(7,1)$ decayed to $4.0\times10^{-9}$ with one-action replanning. The first certified one-action context was 27 (Figure~\ref{fig:old-transition}). The expanded sweep covered 2--32 states, both sensors and both plants. It checked 580 certified rollouts at 116{,}000 scored steps with no violation, and the closest response was 73.8\% of its bound. In the 14 longer-context transition cases, tracking was 14--91\% \emph{worse} than zero action. The construction demonstrates the stability mechanism, not useful imitation.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.92\linewidth]{writeup_pulse.pdf}
+\caption{Reproduced from \texttt{chart-review.pdf}. Same fitted gain, three planning settings, two states. The common pulse is 0.02 on one applied action.}
+\label{fig:old-transition}
+\end{figure}
+
+\subsection{Learner-focused and two-system follow-ups}
+In the cyclic family, a planner fitted with both model coefficients and gain was scored against the expert (\texttt{learner-performance.pdf}). There were 680 runs. All 360 certified runs stayed under the bound, and the largest ratio was 0.9015. In all 160 matched pairs, crossing the first certified context \emph{increased} tracking MSE. Switching to the first certified chunk at fixed context increased MSE in all 80 equilibrium comparisons. The two-state, two-system comparison (\texttt{two-systems.pdf}) found $\Lambda_{1/2}(2,1)=0.774$ and $2.563$ at the common setting. Both loops were already stable there. All 230 certified settings passed the pulse check, and replanning after one action tracked better than executing 16 at context two in both systems.
+
+\subsection{Scaled hard example: four cases}
+The latest completed study (\texttt{final simulations/hard-example.pdf}) used the coupled Pitfalls pair scaled by $s\in\{0.59,0.62\}$, with and without a $0.01\sin(x_1)$ term, at $n=2,4,8,16$. At $(h,\ell)=(40,1)$ the fitted planner's $\Lambda_{1/2}$ was 0.454--0.498 (linear, $s=0.59$), 1.653--1.834 (linear, $s=0.62$), 0.627--0.678 (sine, $s=0.59$) and 2.321--2.530 (sine, $s=0.62$). The direct learner's one-action MSE at 16 states fell by four orders of magnitude between one reading and $h=n$, for example from $2.98\times10^{-6}$ to $2.11\times10^{-10}$ in the sine, $s=0.62$ case. All 415 certified pulse runs satisfied their bounds, and the closest came to 94.2\%. Figure~\ref{fig:old-hard} reproduces the two linear chart sets. Section~\ref{sec:hard} re-examines this planner with the exact worst case. Section~\ref{sec:gap} explains why this example cannot show a chunk being necessary.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.49\linewidth]{linear_pass.pdf}\hfill
+\includegraphics[width=.49\linewidth]{linear_fail.pdf}
+\caption{Reproduced from \texttt{hard-example.pdf}. Linear plant, $s=0.59$ (left) and $s=0.62$ (right). Upper panels: direct learner. Lower panels: fitted model planner, where filled markers are certified. The sine cases look the same at this amplitude.}
+\label{fig:old-hard}
+\end{figure}
+
+\subsection{Dimension and sensor study}
+On cyclic linear and sine plants with 2--32 states, an expanding sensor (first $n-1$ coordinates, two readings suffice) was compared with a scalar sensor (only $x_1$, $n$ readings needed). In float64, scalar reconstruction at 32 states was fragile, and noiseless reconstruction was isolated with 65-digit arithmetic. Both sensors were deployed in matched rollouts. One-action execution beat 16-action execution for the expanding sensor in all ten plant--dimension combinations at $h=n$. This plant family contracts under zero action, which is why the project moved to the hard example.

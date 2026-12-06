@@ -1,0 +1,78 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex,longtable}
+\ifPDFTeX\usepackage{times}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Final Report}
+\jmlrworkshop{ESE 6180 Final Report}
+\title[Hard-Example Learner Comparison]{Learning on the Hard Example With and Without a Delay Certificate}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\graphicspath{{results/hard_example/}}
+\begin{document}
+\maketitle
+\section{Experiment setup}
+We use the coupled Pitfalls hard pair at \(n=2,4,8,16\). The sensor is the last coordinate, \(y_t=x_{n,t}\), and the action has one component per state. We scale both members of the pair by \(s\), with \(s=0.59\) or \(s=0.62\), to make the true plant contract in Euclidean norm. In the nonlinear cases we add \(0.01e_1\sin(x_1)\) to each plant. The corresponding experts cancel that sine term and make the closed loop shrink the visible coordinate by \(0.75\). The two experts still agree on trajectories supported on the visible coordinate. Applying the wrong expert away from those trajectories still produces an unstable mode of magnitude \(2.015s>1\).
+
+Each case uses five training seeds, 128 trajectories of 100 actions per seed, and known Gaussian input probes with standard deviation 0.05. The same initial states and random probes are used across cases. Both learners receive the same noisy collection data and clean expert labels. In 40 matched tests, the expert fills the sensor history, we add a small signed perturbation to the hidden coordinate \(x_1\), and the learner takes over for 200 actions. We score mean squared full-state distance to the expert from the same perturbed state.
+
+\paragraph{Two ways to train an action predictor.}
+The \emph{direct learner} copies the midterm method. Ridge regression predicts 16 clean expert actions from observations and previously applied actions. The \emph{fitted model planner} learns a plant model and expert feedback from the same training trajectories. At deployment it reconstructs the oldest state from \(n\) readings and known applied actions, then predicts actions by rolling its model forward. The initial test perturbation is included in the recorded applied action so this reconstruction remains valid. This planner has a verified contraction bound and a policy Lipschitz bound. Its theorem status is evaluated for each plotted context and action count. The direct learner is scored against the expert, with no theorem certificate assigned to it.
+
+\begin{center}
+\begin{tabular}{lrc}
+\toprule
+Plant & Scale \(s\) & Fitted planner's \(\Lambda_{1/2}(40,1)\)\\
+\midrule
+Linear & 0.59 & 0.454--0.498\\
+Linear & 0.62 & 1.653--1.834\\
+Sine   & 0.59 & 0.627--0.678\\
+Sine   & 0.62 & 2.321--2.530\\
+\bottomrule
+\end{tabular}
+\end{center}
+We classify the four cases at the same reference setting, 40 readings and one action. The ranges cover all four dimensions and five seeds. Changing context or actions executed can change the certificate within a case.
+
+\clearpage
+\section{Linear hard example, reference condition passes}
+\begin{center}
+\includegraphics[width=\linewidth]{linear_pass.pdf}
+\end{center}
+\noindent\textbf{Figure 1. Linear plant with \(s=0.59\).} Each line averages five seeds and 40 test starts for one dimension. The left panels vary context while replanning after one action. The right panels reuse the same fitted predictor while varying the number of actions applied. The dotted guides on the direct history plot mark \(h=n\). In the fitted-planner panels, filled markers pass the theorem condition and hollow markers fail it.
+
+At 16 states, the direct learner's one-action tracking MSE falls from \(2.51\times10^{-6}\) with one reading to \(1.18\times10^{-10}\) with 16. At 16 readings, executing all 16 predicted actions gives \(7.38\times10^{-11}\). Both execution choices track well here. The fitted planner at the common reference setting is certified in every dimension.
+
+\clearpage
+\section{Linear hard example, reference condition fails}
+\begin{center}
+\includegraphics[width=\linewidth]{linear_fail.pdf}
+\end{center}
+\noindent\textbf{Figure 2. Linear plant with \(s=0.62\).} The format and vertical scale of each panel match Figure 1. The fitted planner's 40-reading, one-action setting fails the sufficient condition, while 56 readings pass at the sampled one-action settings.
+
+The direct learner still gets a large improvement from history. At 16 states, its one-action tracking MSE falls from \(2.96\times10^{-6}\) at context one to \(1.51\times10^{-10}\) at context 16. The comparison with the passing case shows why the theorem label and the measured tracking error appear separately. Longer history is useful for the direct learner in both systems. The fitted planner can gain a stability certificate with extra context while its expert-tracking score changes little.
+
+\clearpage
+\section{Sine hard example, reference condition passes}
+\begin{center}
+\includegraphics[width=\linewidth]{sine_pass.pdf}
+\end{center}
+\noindent\textbf{Figure 3. Nonlinear plant with \(s=0.59\) and sine amplitude 0.01.} The sine term changes the dynamics away from the demonstration line. The fitted simulator and expert-feedback model include a sine feature. Certificate markers use the global derivative bound of that term.
+
+At 16 states, using 16 readings instead of one reduces the direct learner's one-action MSE from \(2.53\times10^{-6}\) to \(1.66\times10^{-10}\). The fitted planner passes the reference certificate for all four dimensions. The plotted response to increasing context is similar to the linear case at this sine amplitude.
+
+\clearpage
+\section{Sine hard example, reference condition fails}
+\begin{center}
+\includegraphics[width=\linewidth]{sine_fail.pdf}
+\end{center}
+\noindent\textbf{Figure 4. Nonlinear plant with \(s=0.62\) and sine amplitude 0.01.} The fitted planner fails at 40 readings and one action in every dimension. At one action, it first passes on the sampled grid at 56 readings for 4, 8, and 16 states, and 64 readings for two states.
+
+At 16 states, the direct learner's one-action error drops from \(2.98\times10^{-6}\) at context one to \(2.11\times10^{-10}\) at context 16. The fitted planner acquires a certificate at longer context, but we see no corresponding drop in expert-tracking error. The comparison supports the value of context for learned imitation and illustrates why the certificate and tracking loss answer different questions.
+
+\paragraph{What we learned.}
+The direct learner's largest tracking gains come from adding context up to about \(n\) readings. With that context, changing execution length has a smaller effect, and one action does not always give the lowest error. The fitted planner's tracking changes little around the certification threshold in these examples. All 415 certified pulse runs stayed within their pointwise bounds, and the closest measured response reached 94.2\% of its bound. The theorem supplies a stability guarantee for the fitted planner. Its pass/fail status does not rank the direct learner's expert-tracking error.
+
+\end{document}

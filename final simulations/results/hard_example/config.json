@@ -1,0 +1,50 @@
+{
+  "cases": {
+    "linear_pass": [
+      false,
+      0.59
+    ],
+    "linear_fail": [
+      false,
+      0.62
+    ],
+    "sine_pass": [
+      true,
+      0.59
+    ],
+    "sine_fail": [
+      true,
+      0.62
+    ]
+  },
+  "dimensions": [
+    2,
+    4,
+    8,
+    16
+  ],
+  "seeds": [
+    1118,
+    1119,
+    1120,
+    1121,
+    1122
+  ],
+  "episodes": 40,
+  "scored_actions": 200,
+  "trajectories": 128,
+  "training_actions": 100,
+  "probe_std": 0.05,
+  "prediction_horizon": 16,
+  "execution": [
+    1,
+    2,
+    4,
+    8,
+    16
+  ],
+  "reference_context": 40,
+  "reference_execution": 1,
+  "alpha": 0.5,
+  "sine_amplitude": 0.01
+}

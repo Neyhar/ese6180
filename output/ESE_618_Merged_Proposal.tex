@@ -1,0 +1,79 @@
+% L4DC 2026 formatting, using the supplied wrapper settings inline when
+% l4dc2026.cls is absent. This keeps the editor source self-contained.
+\newif\ifinlineclass
+\IfFileExists{l4dc2026.cls}{\documentclass{l4dc2026}}{\inlineclasstrue\documentclass[pmlr]{jmlr}}
+\ifinlineclass
+  \jmlrvolume{}
+  \jmlryear{2026}
+  \jmlrproceedings{PMLR}{}
+  \makeatletter
+  \def\set@curr@file#1{\def\@curr@file{#1}}
+  \@ifundefined{@org@Ginclude@graphics}{}{\let\Ginclude@graphics\@org@Ginclude@graphics}
+  \makeatother
+  \providecommand{\coltauthor}[1]{\author{#1}}
+\fi
+\usepackage{times}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\title[Context and Execution Horizon]{Context and Action Chunking with Non-Markovian Experts}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study how a learned policy's context affects the benefits of action chunking. Using stability analysis and a small simulation, we will investigate when additional history permits shorter execution horizons and improves closed-loop performance when imitating experts with memory.
+\end{abstract}
+
+\section{Related Works}
+% Intentionally unwritten. Replace the space below with a short paragraph
+% of approximately 100--120 words; remove the vspace when adding the text.
+\vspace{9\baselineskip}
+
+\section{Problem Formulation}
+Our problem setting is similar to that of \citet{zhang2025actionchunkingexploratorydata}: learning a policy from an expert in a stability-theoretic framework. We consider discrete-time, deterministic systems with states $x_t\in\R^{d_x}$, actions $u_t\in\R^{d_u}$, and dynamics $x_{t+1}=f(x_t,u_t)$. Given $n$ expert trajectories, the goal is to learn a policy $\hat\pi$ that achieves good performance on the system's trajectories.
+
+\citet{simchowitz2025pitfallsimitationlearningactions} show that, for certain classes of Markovian learned policies, trajectory error can grow exponentially even when training error is small and both the plant and expert closed loop are stable. \citet{zhang2025actionchunkingexploratorydata} investigate action chunking: generating a sequence of inputs and executing several before replanning. Under their assumptions, sufficiently long chunks prevent this exponential growth.
+
+Where we depart from this setting is to use partial observability to investigate non-Markovian experts and learned policies. The learner observes plant states but not the expert's memory, and uses a window of previous states as context. \citet{zeng2026revisitingopenloopexecutionrobotics} observe that the benefits of long execution decrease as this context grows, and that shorter execution can improve closed-loop performance. We seek to ground this observation theoretically: when does additional history reduce the required execution horizon, and when does the learner benefit from that reduction?
+
+\paragraph{Feedback loop.}
+The policy receives recent states, predicts an action sequence, and executes a prefix of length $\ell$, its execution horizon. Starting at time $t$, it applies these actions through $t+\ell-1$ and replans at $t+\ell$ using the resulting state history. States are recorded every step, but feedback changes planned actions only at replanning times. Thus execution is open-loop within chunks and closed-loop across chunks, with $\ell$ controlling feedback frequency.
+
+\section{Goals and L4DC Connection}
+We will use stability analysis to connect missing history to deviations from the expert's trajectory and establish conditions supporting the context--execution relationship. Our guiding tradeoff is between maintaining consistent behavior through commitment and delaying corrective feedback. Characterizing an optimal horizon is an extension.
+
+\paragraph{Why L4DC.}
+The object being learned is a feedback controller. We connect information available during imitation learning to the dynamics of its closed-loop behavior, using stability to study feedback frequency as a controller design choice.
+
+\section{Plan and Division of Work}
+We will jointly develop a simple model and simulation, starting with a fixed-pause expert. Holding prediction length fixed, we will vary context and execution horizon, with a memoryless expert and a learner given sufficient history as baselines. Our deliverables are a theoretical result for this setting and experiments testing its predictions.
+
+\textbf{Nihar} will lead the stability argument and help design and analyze experiments. \textbf{Kyle} will lead the history-dependent policy formulation and simulation, and contribute to the theoretical argument. \textbf{Both} will contribute equally overall to theory, experiments, and writing, jointly refining the model and interpreting results.
+
+% References are excluded from the two-page proposal limit.
+\clearpage
+% A successful compile also checks that the main text occupies at most two pages.
+\ifnum\value{page}>3
+  \PackageError{proposal}{Main text exceeds two pages}{Shorten the proposal text.}
+\fi
+\begin{thebibliography}{3}
+\bibitem[Simchowitz et al.(2025)]{simchowitz2025pitfallsimitationlearningactions}
+M. Simchowitz, D. Pfrommer, and A. Jadbabaie.
+The pitfalls of imitation learning when actions are continuous.
+2025. arXiv:2503.09722.
+\bibitem[Zhang et al.(2025)]{zhang2025actionchunkingexploratorydata}
+T. T. Zhang et al.
+Action chunking and exploratory data collection yield exponential improvements in behavior cloning for continuous control.
+2025. arXiv:2507.09061.
+\bibitem[Zeng et al.(2026)]{zeng2026revisitingopenloopexecutionrobotics}
+M. Zeng et al.
+Revisiting open-loop execution in robotics: Toward reactive, higher-performing policies.
+2026. arXiv:2608.15938.
+\end{thebibliography}
+\end{document}

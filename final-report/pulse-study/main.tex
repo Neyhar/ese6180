@@ -1,0 +1,83 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,booktabs,graphicx,microtype}
+\title{When Does a Small Push Grow?\\[4pt]
+\large A guide to the ESE 6180 pulse experiments}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+
+Imagine running the same controller twice. Both copies start with the same history. On the first action, give one copy a small extra push. Then let both controllers run normally. If the two states move back together, the controller is letting the disturbance die out. If they move farther apart, the controller can be feeding that disturbance back into the plant.
+
+\paragraph{What is being changed?}
+The plant has \(n\) coordinates and the sensor shows the first \(n-1\). The last coordinate is where the command is applied. Two consecutive readings reveal the older hidden coordinate because it contributes to the change in the last visible coordinate. In a four-state plant, for example,
+\[
+  x_{4,t-1}=\frac{x_{3,t}-0.5x_{3,t-1}}{\sqrt{0.1}}.
+\]
+A buffer with \(h\) readings lets the controller start its forecast \(h-1\) steps in the past. It uses the oldest two readings to reconstruct that starting state. The controller then rolls its internal model forward to make a sequence of commands. The chunk length \(\ell\) tells it how many commands to execute before making a fresh plan. A longer buffer gives the forecast more time to contract. A longer chunk gives the plant more time to evolve before a disturbance can change the plan.
+
+\paragraph{What did we run?}
+For each dimension \(n=2,4,8,16,32\), we tested both the linear plant and the plant with a sine in the return link. We used three pulse sizes, \(0.002\), \(0.02\), and \(0.2\), and followed each pair for 200 steps. For every controller setting and pulse size we ran one pair starting at zero and 40 pairs starting from matched warm-up trajectories. We chose settings on either side of the stability and certification thresholds, plus the short-history, one-action baseline and a certified long-history, long-chunk case. That gives 12,546 paired runs across 612 settings. Of these, 3,690 ran at certified settings and every certified response satisfied the pointwise bound. The pulse acts directly on the hidden coordinate, so the first difference in state has exactly the size of that pulse.
+
+\section*{1. Where the controller becomes stable}
+\begin{center}
+\begin{tabular}{rcc}
+\toprule
+States & First stable history with \(\ell=1\) & First stable chunk with \(h=2\)\\
+\midrule
+2 & 11 & 16\\
+4 & 7 & 10\\
+8 & 4 & 5\\
+16 & 4 & 4\\
+32 & 4 & 4\\
+\bottomrule
+\end{tabular}
+\end{center}
+The boundary stability calculation gives these thresholds for the linear plant. Its nonnegative update also bounds differences in the sine plant, whose equilibrium has the same linearization. To read the table, consider the first row. With two readings, the controller needs a chunk of at least 16 actions to reach its first stable setting. If you want to replan after every action, the first stable setting instead uses eleven readings. For a pulse of size 0.02 at equilibrium with two readings, the error at step 200 was approximately 0.00373 with 15 actions per plan and 0.000529 with 16. Both are smaller than the initial pulse. The 15-action case still has a growing boundary mode, which illustrates why a single finite-horizon cutoff can miss instability.
+
+\begin{center}
+\includegraphics[width=\linewidth]{history.pdf}
+\end{center}
+Each curve starts at one because its state error is divided by the pulse size. In both panels the just-below-threshold curve initially falls. One or two measurements after a push would therefore give a misleading impression. Once the push enters later plans, the unstable curve turns upward. The first stable curve can decay slowly, especially over the first few dozen steps.
+
+Why does the eight-state plant cross earlier? A push to the last coordinate can persist locally through the factor \(0.5\), and it can also travel all the way around the ring. In the two-state plant the full trip takes two steps. In the eight-state plant it takes eight. That delay changes when the forecast can pick up the reinforcing contribution. The sensor grows with the plant, which keeps two-reading reconstruction exact throughout this comparison.
+
+\section*{2. Where the theorem certifies stability}
+In every dimension, with one action per plan, the certificate first passes at \(h=34\). With two readings, it first passes at \(\ell=49\). These thresholds agree across dimensions because the theorem uses the same worst-case contraction and policy gains for each plant. It also promises a specified decay factor of about \(0.903\) per step. The boundary calculation asks whether the system decays at all, and uses the actual paths that connect the actuator to later commands.
+
+For the two-state plant, \(h=10,\ell=1\) gives an example where the certificate fails and the response grows. At \(h=11,\ell=1\) it still fails, but the response decays. This is how to interpret the region between the curves in the earlier stability plot. Those settings can be stable even though they sit below the theorem's certification line.
+
+\section*{3. How close the bound gets}
+\begin{center}
+\includegraphics[width=\linewidth]{tightness.pdf}
+\end{center}
+Here the vertical axis is measured error divided by the theorem bound at the same time. A value of one would put the error right on the bound. For warm-ups, the curve uses the largest ratio among the 40 pairs at each step. The green-light decision from the certificate and the tightness of the resulting bound are separate pieces of information. A controller can satisfy the condition while the resulting bound leaves substantial room.
+
+With 34 readings and 33 actions per plan, a pulse of size \(0.02\) produces an immediate error of \(0.0200\) under a bound of \(0.0296\), a factor of 1.48. By step ten the bound is about 5.22 times the equilibrium error in the two-state linear plant. With one action per plan at the same history length, certification is much closer to the cutoff and the initial bound is 28.44 times the pulse. At the first certified chunk with two readings, the initial bound is 552.60 times the pulse. The theorem's prefactor contains \(1/(1-\Lambda_\alpha)\), which grows quickly as the certificate gain approaches one. So a passing certificate can provide a close early bound when there is margin, while a just-passing certificate provides a much looser envelope.
+
+\clearpage
+\section*{4. What changes for a bigger push?}
+\begin{center}
+\includegraphics[width=0.85\linewidth]{pulse_size.pdf}
+\end{center}
+For the linear plant, multiplying the push multiplies the entire response by the same amount. The three dashed curves coincide after dividing by the pulse size. The sine plant behaves similarly for sufficiently small deviations. As the state moves away from zero, the sine link can have a smaller slope and the curves can separate. A finite pulse can therefore produce a modest error over 200 steps even at a setting whose equilibrium is locally unstable. The equilibrium calculation answers what sufficiently small perturbations can do near zero. The finite pulse experiment tells you what happened along the trajectories we actually ran.
+
+
+\begin{center}
+\begin{tabular}{rcc}
+\toprule
+Initial pulse & Linear error at step 200 & Sine-plant error at step 200\\
+\midrule
+0.002 & 1.082 & 0.707\\
+0.020 & 10.820 & 0.896\\
+0.200 & 108.203 & 0.897\\
+\bottomrule
+\end{tabular}
+\end{center}
+The last two sine-plant runs end at nearly the same absolute error even though one starts with a pulse ten times larger. Both remain far from the shared zero state. The flattened sine curves therefore show a limit on the growth over this run, while the linear curves keep rising. These endpoints describe the 200-step experiment.
+
+\paragraph{What to remember.}
+Two readings recover a state one step old. Extra readings in this controller change the age of the reconstructed state, which changes how disturbances feed back through later plans. The boundary calculation identifies the onset of instability in this plant family. The theorem gives a separate guarantee on how large a disturbance response can be when its condition passes. The ratio plot shows how much of that guarantee the observed response actually uses.
+
+\end{document}

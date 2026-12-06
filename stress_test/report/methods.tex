@@ -1,0 +1,26 @@
+\section{What is being tested}\label{sec:what}
+The note \citep{srfnotes} studies \emph{stale-state roll-forward} (SRF). With context $h$, the controller reconstructs the state $x_{t-h+1}$, simulates it forward $h-1+k$ steps in a contracting simulated closed loop $F=\hat f(\cdot,\hat\pi(\cdot))$, and applies $u_{t_j+k}=\hat\pi(F^{h-1+k}x_{t_j-h+1})$ for the $\ell$ actions of a chunk. With $h=1$ this is the chunked policy of \citet{zhang2025}. Each result in the note is a \emph{sufficient} condition. It is a number $\Lambda$ that, when below one, guarantees exponential decay of the difference between two closed-loop trajectories, $\norm{\delta x_t}\le\bar C\lambda^t\zeta+\bar C\sum_{i<t}\lambda^{t-1-i}\norm{\delta v_i}$. Table~\ref{tab:claims} lists the claims we test and how.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{p{4.3cm}p{3.1cm}p{6.6cm}}
+\toprule
+Claim in the note & Certificate & How we stress it\\
+\midrule
+Delay-aware stability (Thm.~1) and E$\delta$ISS (Thm.~2) & $\Lambda_\alpha(h,\ell)$, $\bar C$ & Random linear plants and simulators, including non-normal ones, ones with simulator mismatch and ones with a non-identity input matrix. For each certified $(h,\ell,\alpha)$ we compute the \emph{exact} worst response over every impulse direction and every phase within a chunk, plus an upper and a lower bound over all initial windows.\\
+Model-matched stability (Thm.~3) & $\Lambda''$, $\bar C''$ & Exact-model and mismatched plants ($M_x$, $M_u>0$), three rates $\lambda$, with the same exact worst-case calculation.\\
+Nonlinear model-matched (Thm.~4) & $\Lambda_{\mathrm{loc}}$ & Plant, simulator and policy all with $\tanh$ remainders. Random windows, impulses and persistent perturbations on both trajectories.\\
+Imperfect reconstruction (Thm.~5) & realised $\epsilon_j$ & Hard-example fitted planner with sensor noise. We measure the reconstruction errors on the learner's own contexts and check the pointwise bound.\\
+Trajectory error (Cor.~1) & $\bar C/(1-\lambda)$ & Hard-example fitted planner against the expert on the 40 test starts.\\
+Monotonicity, $h_1$, $\ell_{\min}$, $\lambda^*$, sawtooth & closed forms & We recompute every number printed in the note and check each structural claim on random parameter grids.\\
+``Certificate, not necessity'' & exact spectral radius & We compare the certified context threshold with the exact stability threshold, and look for settings where one action is genuinely unstable at short context while a chunk or more context fixes it.\\
+Chunk-aligned start (stated gap) & $\Lambda_\alpha$ & We start mid-chunk and take $\zeta$ over the $h+k_0$ states that the pending chunk actually reads.\\
+\bottomrule
+\end{tabular}
+\caption{Claims from the note and how each is stress-tested. For a linear loop, the impulse response $\delta x_t=\Phi(t,i)Be$ is linear in the direction $e$, so $\sup_{\norm e=1}\norm{\delta x_t}=\norm{\Phi(t,i)B}_2$ exactly. A ratio above one would therefore be a genuine counterexample, not a sampling artefact. The earlier studies applied a single $0.02$ pulse to $x_1$ at a chunk start.}
+\label{tab:claims}
+\end{table}
+
+\paragraph{Constants.} For the linear tests, the plant, input and simulated-loop constants are computed as $C=\sup_k\norm{M^k}_2/\rho^k$ with $\rho$ equal to the spectral radius plus a margin of 0.02 (0.01 for the model-matched constants). The supremum is taken over 2,000 steps or until $\rho^k<10^{-300}$. The fitted planner of the hard example uses $C=1$ with Euclidean norm bounds, exactly as in \texttt{final simulations/hard\_example.py}.
+
+\paragraph{Two learners.} The \emph{direct learner} is the midterm ridge regression from $h$ readings and $h-1$ applied inputs to 16 expert actions. The theorem says nothing about it. The \emph{fitted model planner} learns the plant coefficient and expert feedback, then runs SRF with the known reconstruction rule. It lies in the theorem's class whenever its checked bounds satisfy $\rho<1$. We always state the common $(h,\ell)$ when we label a setting as above or below $\Lambda=1$.

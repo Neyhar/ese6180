@@ -1,0 +1,78 @@
+\documentclass{l4dc2026}
+\usepackage{amsmath,amssymb,graphicx,booktabs,iftex,longtable}
+\ifPDFTeX\usepackage{times}\fi
+\jmlrvolume{}
+\jmlrproceedings{ESE 6180}{ESE 6180 Final Report}
+\jmlrworkshop{ESE 6180 Final Report}
+\title[Chart Review]{When Can the Controller Replan After Every Action?}
+\author{%
+ \Name{Nihar Ballamudi} \Email{niharb@sas.upenn.edu}\\
+ \addr Department of Mathematics, University of Pennsylvania
+ \AND
+ \Name{Kyle Horton} \Email{kyhorton@engineering.upenn.edu}\\
+ \addr Department of Electrical and Systems Engineering, University of Pennsylvania}
+\graphicspath{{results/}}
+\begin{document}
+\maketitle
+\section{Can context replace an action chunk?}
+We want to find a controller that needs two actions per plan when it has little context, then see whether the \emph{same fitted controller} can take one action per plan when it has more context. In the two-state test we compare three settings: two readings and one action, two readings and two actions, and seven readings and one action. We fit the feedback gain to expert commands collected with noisy inputs, then freeze that gain and the prediction model across the comparison.
+
+Each test runs two copies from the same history. At the first step, one copy receives the planned command plus 0.02. The other receives the planned command. Both then run normally. We measure the distance between their states to see whether the controller amplifies or reduces the effect of that extra input.
+
+\begin{center}
+\includegraphics[width=\linewidth]{writeup_pulse.pdf}
+\end{center}
+\noindent\textbf{Figure 1. The same trained controller at three planning settings.} The left panel uses the first 25 actions of the two-state linear test. At context two, two actions is the shortest stable chunk. The dotted line marks the initial state distance of 0.02. The right panel shows a separate certified setting over all 200 actions.
+
+\paragraph{What the comparison isolates.}
+At two readings, running one action per plan makes the disturbance grow. With two actions per plan it decays, so the chunk solves a real stability problem. The green run solves that problem a different way: it returns to one action per plan and starts its forecast farther in the past. The contracting forecast has more steps to attenuate the effect of the older state before the command is applied.
+
+\clearpage
+\section{Does the same comparison work at every dimension?}
+\begin{center}
+\includegraphics[width=\linewidth]{review_transition_grid.pdf}
+\end{center}
+\noindent\textbf{Figure 2. Did the state difference grow or shrink?} Each cell compares the distance after 200 actions with its initial value of 0.02. In each cell, the first number is the count of readings and the second is the count of actions executed. A dash indicates a setting absent from the saved comparison. The full numerical results, including the expert and zero-action baselines, accompany the report.
+
+\paragraph{Which comparisons are possible.}
+All 14 combinations with an unstable, usable short context reproduce the three-way result: one action at short context amplifies the disturbance, while either a second action or more context makes it decay. The linear and sine plants can amplify the disturbance by different amounts, but they agree on which of the three settings makes it decay. The expanding sensor shows the transition at all five dimensions. The fixed scalar sensor shows it at two and four states. At 8, 16, and 32 states, the scalar sensor needs \(n\) readings to reconstruct the old state. By its first usable context, one-action execution already works. These cases tell us that a chunk is unnecessary at the first usable context. They provide no short-context comparison for that sensor.
+
+\clearpage
+\section{At what context can we stop using chunks?}
+\begin{center}
+\includegraphics[width=\linewidth]{thresholds.pdf}
+\end{center}
+\noindent\textbf{Figure 3. Shortest chunk that passes the stability test or theorem certificate.} Context is the horizontal axis. The vertical axis counts actions before replanning. One means replanning after every action. Solid curves use the boundary stability calculation and dashed curves use the theorem. Missing scalar-sensor contexts have too few readings to reconstruct. Thresholds agree across the five seeds and both plant variants. For the sine plant, the solid curves use local stability at zero.
+
+\paragraph{Look for the point where the required chunk stays at one.}
+In the two-state case, context three supports one-action execution, while contexts four and six still require a chunk. The simulator reverses the sign of the forecast each step and shrinks its magnitude. Adding a reading can therefore change the direction of a correction as well as its size. Context seven is the first point after which all larger tested contexts support a single action. For the other expanding-sensor dimensions, that threshold is five. The claim is that \emph{sufficient} context can remove the need for chunks in this setup.
+
+\paragraph{Why the certificate comes later.}
+At context two in the two-state case, the shortest stable chunk is two actions and the shortest certified chunk is 41. With one action per plan, the first certified context is 27. The theorem guarantees a specified decay rate for the certified controller. It uses worst-case gains and gives no credit for alternating commands canceling one another. The boundary calculation uses the signed dynamics of this specific controller. A gap between the two is expected and matters when choosing context from the guarantee alone.
+
+\clearpage
+\section{Does the theorem bound hold across the examples?}
+\begin{center}
+\includegraphics[width=\linewidth]{all_bound_checks.pdf}
+\end{center}
+\noindent\textbf{Figure 4. Largest measured-to-bound ratio in each certified rollout.} Each marker is the maximum over 200 actions. The dashed line at one is the limit. Markers include both plants, all five training seeds, and equilibrium and warm starts. At 32 states with the scalar sensor, the first usable context is already certified for one action, so that setting appears once.
+
+\paragraph{What we checked.}
+For each plant, dimension, sensor, and fitted seed, we ran the first certified one-action context, the shortest certified chunk at the minimum usable context, and one-action control with eight extra readings beyond the first certified context. We tested each setting from equilibrium and from the shared warm start.
+
+All 580 distinct rollouts stayed under the bound at all 116,000 scored time steps. The closest case was the 32-state sine plant with the scalar sensor, 40 readings, and one action per plan. Its error reached 73.8\% of the bound on the first step. These tests cover every plant and sensor combination in the study at selected certified settings.
+
+\clearpage
+\section{Does the stable controller learn a useful correction?}
+\begin{center}
+\includegraphics[width=\linewidth]{review_tracking.pdf}
+\end{center}
+\noindent\textbf{Figure 5. Tracking error in the stable cases relative to zero action.} Each dot divides the fitted controller's full-state tracking MSE by that of the zero-action run with the same plant and start. Below one means closer tracking of the full-state expert. Short, 2 uses short context and takes two actions. Longer, 1 uses more context and takes one action. The unstable short-context cases are in Figure 2 and in the full tracking chart supplied with the data.
+
+\paragraph{Zero action is a strong baseline in this plant.}
+The longer-context one-action cases have 14\% to 91\% more tracking error than zero action at equilibrium. Warm starts give nearly the same result in those cases. Some certified warm-start runs technically beat zero action, but the largest improvement is less than 0.01\%. The true plant already contracts with zero input, and the learner fits the expert gain while forecasting with a mismatched model. A controller can therefore make the extra input harmless while still failing to reproduce the expert's correction.
+
+\paragraph{Conclusion.}
+The evidence supports using more context to replace a longer chunk for stability in this construction. The theorem certifies that substitution at a more conservative context, and the measured disturbances stay inside its bound. Useful expert correction remains a separate goal: in this experiment, the tracking errors of the longer-context transition cases are higher than zero action.
+
+\end{document}

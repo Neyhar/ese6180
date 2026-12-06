@@ -1,0 +1,13 @@
+\section{What the evidence supports, and what it does not}\label{sec:conclusion}
+\paragraph{Supported.} Each certificate in the note is a valid sufficient condition on every system we could construct. On linear loops this was checked exactly. On nonlinear ones it was checked by randomized adversarial trials, which can miss rare worst cases. The note's numerical claims are correct apart from one off-by-one. Context can replace an action chunk for stability: for a learner in the theorem's class trained from demonstrations, and empirically for the midterm direct learner on the unscaled plant. Every comparison names its common $(h,\ell)$.
+
+\paragraph{Not supported, or not shown.}
+\begin{itemize}
+\item \emph{The certificate does not locate the transition.} It certifies one-action control 2--5 times later than the exact threshold in the sign-alternating example, and a median 3--8 times later on random loops. It never certifies the short-context chunk that actually works. A practical test needs the exact lifted spectral radius (linear case) or a phase-aware small-gain test, as the note anticipates.
+\item \emph{Certification does not imply better imitation.} The earlier follow-ups found that crossing the certified context increased tracking MSE in all 160 matched pairs. In the existing hard example, the planner's MSE barely changes across $\Lambda=1$. Expert tracking has to be measured separately.
+\item \emph{The direct learner has no theorem label.} Its gap appears only when the plant is not a Euclidean contraction ($s=1$). In the scaled plants, which satisfy the theorem's plant assumption with $C=1$, it never failed.
+\item \emph{Reconstruction is the weak point at high dimension.} At 16 states the observability inverse has norm $2.7\times10^3$. The bound survives because $\rho^{h-1}$ discounts the error at $h=40$. A learner that used a fresher estimate would inherit the full amplification.
+\item \emph{The sign-alternating expert is a construction.} We chose it so that staleness can hurt. The hard pair's cross-application instability ($2.015s$) is weaker under this expert, because both cross loops are stable. The example isolates the chunk mechanism, not the Pitfalls identification problem.
+\end{itemize}
+
+\paragraph{Suggested next steps.} (i) State and prove the chunk-misaligned version of Theorem~2 with $\zeta$ taken over $h+k_0$ states; our checks support it. (ii) Replace the $\ell_1$ small-gain test with the exact lifted spectral radius for linear designs. (iii) Construct an instance that keeps the hard pair's identification difficulty and has a staleness instability, so that both pitfalls appear in one plant.
